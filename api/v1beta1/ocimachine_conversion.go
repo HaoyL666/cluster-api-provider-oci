@@ -19,12 +19,10 @@ package v1beta1
 import (
 	"github.com/oracle/cluster-api-provider-oci/api/v1beta2"
 	utilconversion "sigs.k8s.io/cluster-api/util/conversion"
-	"sigs.k8s.io/controller-runtime/pkg/conversion"
 )
 
 // ConvertTo converts the v1beta1 OCIMachine receiver to a v1beta2 OCIMachine.
-func (src *OCIMachine) ConvertTo(dstRaw conversion.Hub) error {
-	dst := dstRaw.(*v1beta2.OCIMachine)
+func (src *OCIMachine) convertToV1Beta2(dst *v1beta2.OCIMachine) error {
 	if err := Convert_v1beta1_OCIMachine_To_v1beta2_OCIMachine(src, dst, nil); err != nil {
 		return err
 	}
@@ -39,31 +37,16 @@ func (src *OCIMachine) ConvertTo(dstRaw conversion.Hub) error {
 }
 
 // ConvertFrom converts the v1beta2 OCIMachine to a v1beta1 OCIMachine.
-func (dst *OCIMachine) ConvertFrom(srcRaw conversion.Hub) error {
-	src := srcRaw.(*v1beta2.OCIMachine)
+func (dst *OCIMachine) convertFromV1Beta2(src *v1beta2.OCIMachine) error {
 	if err := Convert_v1beta2_OCIMachine_To_v1beta1_OCIMachine(src, dst, nil); err != nil {
 		return err
 	}
-	// Preserve Hub data on down-conversion except for metadata.
-	return utilconversion.MarshalData(src, dst)
-}
 
-// ConvertTo converts the v1beta1 OCIMachineList receiver to a v1beta2 OCIMachineList.
-func (src *OCIMachineList) ConvertTo(dstRaw conversion.Hub) error {
-	dst := dstRaw.(*v1beta2.OCIMachineList)
-	return Convert_v1beta1_OCIMachineList_To_v1beta2_OCIMachineList(src, dst, nil)
-}
-
-// ConvertFrom converts the v1beta2 OCIMachineList to a v1beta1 OCIMachineList.
-func (dst *OCIMachineList) ConvertFrom(srcRaw conversion.Hub) error {
-	src := srcRaw.(*v1beta2.OCIMachineList)
-
-	return Convert_v1beta2_OCIMachineList_To_v1beta1_OCIMachineList(src, dst, nil)
+	return nil
 }
 
 // ConvertTo converts the v1beta1 OCIMachineTemplate receiver to a v1beta2 OCIMachineTemplate.
-func (r *OCIMachineTemplate) ConvertTo(dstRaw conversion.Hub) error {
-	dst := dstRaw.(*v1beta2.OCIMachineTemplate)
+func (r *OCIMachineTemplate) convertToV1Beta2(dst *v1beta2.OCIMachineTemplate) error {
 
 	if err := Convert_v1beta1_OCIMachineTemplate_To_v1beta2_OCIMachineTemplate(r, dst, nil); err != nil {
 		return err
@@ -79,30 +62,11 @@ func (r *OCIMachineTemplate) ConvertTo(dstRaw conversion.Hub) error {
 }
 
 // ConvertFrom converts the v1beta2 OCIMachineTemplate receiver to a v1beta1 OCIMachineTemplate.
-func (r *OCIMachineTemplate) ConvertFrom(srcRaw conversion.Hub) error {
-	src := srcRaw.(*v1beta2.OCIMachineTemplate)
+func (r *OCIMachineTemplate) convertFromV1Beta2(src *v1beta2.OCIMachineTemplate) error {
 
 	if err := Convert_v1beta2_OCIMachineTemplate_To_v1beta1_OCIMachineTemplate(src, r, nil); err != nil {
 		return err
 	}
 
-	// Preserve Hub data on down-conversion.
-	if err := utilconversion.MarshalData(src, r); err != nil {
-		return err
-	}
-
 	return nil
-}
-
-// ConvertTo converts the v1beta1 OCIMachineTemplateList receiver to a v1beta2 OCIMachineTemplateList.
-func (src *OCIMachineTemplateList) ConvertTo(dstRaw conversion.Hub) error {
-	dst := dstRaw.(*v1beta2.OCIMachineTemplateList)
-	return Convert_v1beta1_OCIMachineTemplateList_To_v1beta2_OCIMachineTemplateList(src, dst, nil)
-}
-
-// ConvertFrom converts the v1beta2 OCIMachineTemplateList to a v1beta1 OCIMachineTemplateList.
-func (dst *OCIMachineTemplateList) ConvertFrom(srcRaw conversion.Hub) error {
-	src := srcRaw.(*v1beta2.OCIMachineTemplateList)
-
-	return Convert_v1beta2_OCIMachineTemplateList_To_v1beta1_OCIMachineTemplateList(src, dst, nil)
 }

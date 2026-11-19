@@ -30,10 +30,12 @@ import (
 
 	infrastructurev1beta1 "github.com/oracle/cluster-api-provider-oci/api/v1beta1"
 	infrastructurev1beta2 "github.com/oracle/cluster-api-provider-oci/api/v1beta2"
+	infrastructurev1beta3 "github.com/oracle/cluster-api-provider-oci/api/v1beta3"
 	"github.com/oracle/cluster-api-provider-oci/cloud/scope"
 	"github.com/oracle/cluster-api-provider-oci/controllers"
 	expv1beta1 "github.com/oracle/cluster-api-provider-oci/exp/api/v1beta1"
 	expv1beta2 "github.com/oracle/cluster-api-provider-oci/exp/api/v1beta2"
+	expv1beta3 "github.com/oracle/cluster-api-provider-oci/exp/api/v1beta3"
 	expcontrollers "github.com/oracle/cluster-api-provider-oci/exp/controllers"
 	testenv "github.com/oracle/cluster-api-provider-oci/internal/test/envtest"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -112,10 +114,12 @@ func integrationScheme() *runtime.Scheme {
 	utilruntime.Must(clientgoscheme.AddToScheme(scheme))
 	utilruntime.Must(infrastructurev1beta1.AddToScheme(scheme))
 	utilruntime.Must(infrastructurev1beta2.AddToScheme(scheme))
+	utilruntime.Must(infrastructurev1beta3.AddToScheme(scheme))
 	utilruntime.Must(clusterv1beta1.AddToScheme(scheme))
 	utilruntime.Must(clusterv1.AddToScheme(scheme))
 	utilruntime.Must(expv1beta1.AddToScheme(scheme))
 	utilruntime.Must(expv1beta2.AddToScheme(scheme))
+	utilruntime.Must(expv1beta3.AddToScheme(scheme))
 	return scheme
 }
 

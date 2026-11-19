@@ -19,12 +19,10 @@ package v1beta1
 import (
 	"github.com/oracle/cluster-api-provider-oci/api/v1beta2"
 	utilconversion "sigs.k8s.io/cluster-api/util/conversion"
-	"sigs.k8s.io/controller-runtime/pkg/conversion"
 )
 
 // ConvertTo converts the v1beta1 OCIManagedCluster receiver to a v1beta2 OCIManagedCluster.
-func (src *OCIManagedControlPlane) ConvertTo(dstRaw conversion.Hub) error {
-	dst := dstRaw.(*v1beta2.OCIManagedControlPlane)
+func (src *OCIManagedControlPlane) convertToV1Beta2(dst *v1beta2.OCIManagedControlPlane) error {
 	if err := Convert_v1beta1_OCIManagedControlPlane_To_v1beta2_OCIManagedControlPlane(src, dst, nil); err != nil {
 		return err
 	}
@@ -35,7 +33,6 @@ func (src *OCIManagedControlPlane) ConvertTo(dstRaw conversion.Hub) error {
 	}
 	dst.Spec.ClusterType = restored.Spec.ClusterType
 	dst.Spec.Addons = restored.Spec.Addons
-	dst.Status.AddonStatus = restored.Status.AddonStatus
 
 	// Handle ClusterOption conversion
 	// Copy OpenIdConnectDiscovery if present
@@ -60,15 +57,9 @@ func (src *OCIManagedControlPlane) ConvertTo(dstRaw conversion.Hub) error {
 }
 
 // ConvertFrom converts receiver to a v1beta2 OCIManagedControlPlane.
-func (r *OCIManagedControlPlane) ConvertFrom(srcRaw conversion.Hub) error {
-	src := srcRaw.(*v1beta2.OCIManagedControlPlane)
+func (r *OCIManagedControlPlane) convertFromV1Beta2(src *v1beta2.OCIManagedControlPlane) error {
 
 	if err := Convert_v1beta2_OCIManagedControlPlane_To_v1beta1_OCIManagedControlPlane(src, r, nil); err != nil {
-		return err
-	}
-
-	// Preserve Hub data on down-conversion.
-	if err := utilconversion.MarshalData(src, r); err != nil {
 		return err
 	}
 

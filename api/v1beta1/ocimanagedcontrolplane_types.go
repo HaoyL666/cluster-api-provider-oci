@@ -160,6 +160,14 @@ type OCIManagedControlPlaneStatus struct {
 
 // OCIManagedControlPlaneV1Beta2Status groups the standard conditions used during the CAPI v1beta2 contract transition.
 type OCIManagedControlPlaneV1Beta2Status struct {
+	// AddonStatus preserves observed addon state through the legacy API status subresource.
+	// +optional
+	AddonStatus map[string]AddonStatus `json:"addonStatus,omitempty"`
+
+	// Initialization retains completed initialization independently of current health.
+	// +optional
+	Initialization *ControlPlaneInitializationStatus `json:"initialization,omitempty"`
+
 	// Conditions represents the observations of the resource's current state.
 	// +optional
 	// +listType=map

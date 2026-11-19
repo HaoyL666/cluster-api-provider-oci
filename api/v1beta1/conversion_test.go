@@ -25,6 +25,7 @@ import (
 
 	. "github.com/onsi/gomega"
 	"github.com/oracle/cluster-api-provider-oci/api/v1beta2"
+	next "github.com/oracle/cluster-api-provider-oci/api/v1beta3"
 	"k8s.io/apimachinery/pkg/runtime"
 	runtimeserializer "k8s.io/apimachinery/pkg/runtime/serializer"
 	"sigs.k8s.io/cluster-api/api/core/v1beta1"
@@ -34,7 +35,7 @@ import (
 )
 
 func fuzzFuncs(_ runtimeserializer.CodecFactory) []interface{} {
-	return []interface{}{
+	return append([]interface{}{
 		OCIMachineFuzzer,
 		OCIMachineHubFuzzer,
 		OCIMachineTemplateFuzzer,
@@ -42,7 +43,7 @@ func fuzzFuncs(_ runtimeserializer.CodecFactory) []interface{} {
 		OCIClusterFuzzer,
 		OCIClusterTemplateFuzzer,
 		OCIManagedClusterFuzzer,
-	}
+	}, bridgeFuzzers()...)
 }
 
 func OCIMachineFuzzer(obj *OCIMachine, c randfill.Continue) {
@@ -103,12 +104,12 @@ func OCIMachineTemplateFuzzer(obj *OCIMachineTemplate, c randfill.Continue) {
 	obj.Spec.Template.Spec.ExtendedMetadata = nil
 }
 
-func OCIMachineHubFuzzer(obj *v1beta2.OCIMachine, c randfill.Continue) {
+func OCIMachineHubFuzzer(obj *next.OCIMachine, c randfill.Continue) {
 	c.FillNoCustom(obj)
 	obj.Spec.ExtendedMetadata = nil
 }
 
-func OCIMachineTemplateHubFuzzer(obj *v1beta2.OCIMachineTemplate, c randfill.Continue) {
+func OCIMachineTemplateHubFuzzer(obj *next.OCIMachineTemplate, c randfill.Continue) {
 	c.FillNoCustom(obj)
 	obj.Spec.Template.Spec.ExtendedMetadata = nil
 }
@@ -140,31 +141,32 @@ func TestFuzzyConversion(t *testing.T) {
 	scheme := runtime.NewScheme()
 	g.Expect(AddToScheme(scheme)).To(Succeed())
 	g.Expect(v1beta2.AddToScheme(scheme)).To(Succeed())
+	g.Expect(next.AddToScheme(scheme)).To(Succeed())
 
 	t.Run("for OCICluster", utilconversion.FuzzTestFunc(utilconversion.FuzzTestFuncInput{
 		Scheme:      scheme,
-		Hub:         &v1beta2.OCICluster{},
+		Hub:         &next.OCICluster{},
 		Spoke:       &OCICluster{},
 		FuzzerFuncs: []fuzzer.FuzzerFuncs{fuzzFuncs},
 	}))
 
 	t.Run("for OCIClusterTemplate", utilconversion.FuzzTestFunc(utilconversion.FuzzTestFuncInput{
 		Scheme:      scheme,
-		Hub:         &v1beta2.OCIClusterTemplate{},
+		Hub:         &next.OCIClusterTemplate{},
 		Spoke:       &OCIClusterTemplate{},
 		FuzzerFuncs: []fuzzer.FuzzerFuncs{fuzzFuncs},
 	}))
 
 	t.Run("for OCIMachine", utilconversion.FuzzTestFunc(utilconversion.FuzzTestFuncInput{
 		Scheme:      scheme,
-		Hub:         &v1beta2.OCIMachine{},
+		Hub:         &next.OCIMachine{},
 		Spoke:       &OCIMachine{},
 		FuzzerFuncs: []fuzzer.FuzzerFuncs{fuzzFuncs},
 	}))
 
 	t.Run("for OCIMachineTemplate", utilconversion.FuzzTestFunc(utilconversion.FuzzTestFuncInput{
 		Scheme:      scheme,
-		Hub:         &v1beta2.OCIMachineTemplate{},
+		Hub:         &next.OCIMachineTemplate{},
 		Spoke:       &OCIMachineTemplate{},
 		FuzzerFuncs: []fuzzer.FuzzerFuncs{fuzzFuncs},
 	}))
@@ -178,14 +180,14 @@ func TestFuzzyConversion(t *testing.T) {
 
 	t.Run("for OCIManagedControlPlane", utilconversion.FuzzTestFunc(utilconversion.FuzzTestFuncInput{
 		Scheme:      scheme,
-		Hub:         &v1beta2.OCIManagedControlPlane{},
+		Hub:         &next.OCIManagedControlPlane{},
 		Spoke:       &OCIManagedControlPlane{},
 		FuzzerFuncs: []fuzzer.FuzzerFuncs{fuzzFuncs},
 	}))
 
 	t.Run("for OCIManagedCluster", utilconversion.FuzzTestFunc(utilconversion.FuzzTestFuncInput{
 		Scheme:      scheme,
-		Hub:         &v1beta2.OCIManagedCluster{},
+		Hub:         &next.OCIManagedCluster{},
 		Spoke:       &OCIManagedCluster{},
 		FuzzerFuncs: []fuzzer.FuzzerFuncs{fuzzFuncs},
 	}))

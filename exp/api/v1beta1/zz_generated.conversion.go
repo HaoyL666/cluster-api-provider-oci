@@ -407,6 +407,16 @@ func RegisterConversions(s *runtime.Scheme) error {
 	}); err != nil {
 		return err
 	}
+	if err := s.AddGeneratedConversionFunc((*PoolInitializationStatus)(nil), (*v1beta2.PoolInitializationStatus)(nil), func(a, b interface{}, scope conversion.Scope) error {
+		return Convert_v1beta1_PoolInitializationStatus_To_v1beta2_PoolInitializationStatus(a.(*PoolInitializationStatus), b.(*v1beta2.PoolInitializationStatus), scope)
+	}); err != nil {
+		return err
+	}
+	if err := s.AddGeneratedConversionFunc((*v1beta2.PoolInitializationStatus)(nil), (*PoolInitializationStatus)(nil), func(a, b interface{}, scope conversion.Scope) error {
+		return Convert_v1beta2_PoolInitializationStatus_To_v1beta1_PoolInitializationStatus(a.(*v1beta2.PoolInitializationStatus), b.(*PoolInitializationStatus), scope)
+	}); err != nil {
+		return err
+	}
 	if err := s.AddGeneratedConversionFunc((*ShapeConfig)(nil), (*v1beta2.ShapeConfig)(nil), func(a, b interface{}, scope conversion.Scope) error {
 		return Convert_v1beta1_ShapeConfig_To_v1beta2_ShapeConfig(a.(*ShapeConfig), b.(*v1beta2.ShapeConfig), scope)
 	}); err != nil {
@@ -943,6 +953,7 @@ func Convert_v1beta2_OCIMachinePoolMachineStatus_To_v1beta1_OCIMachinePoolMachin
 }
 
 func autoConvert_v1beta1_OCIMachinePoolMachineV1Beta2Status_To_v1beta2_OCIMachinePoolMachineV1Beta2Status(in *OCIMachinePoolMachineV1Beta2Status, out *v1beta2.OCIMachinePoolMachineV1Beta2Status, s conversion.Scope) error {
+	out.Initialization = (*v1beta2.PoolInitializationStatus)(unsafe.Pointer(in.Initialization))
 	out.Conditions = *(*[]metav1.Condition)(unsafe.Pointer(&in.Conditions))
 	return nil
 }
@@ -953,6 +964,7 @@ func Convert_v1beta1_OCIMachinePoolMachineV1Beta2Status_To_v1beta2_OCIMachinePoo
 }
 
 func autoConvert_v1beta2_OCIMachinePoolMachineV1Beta2Status_To_v1beta1_OCIMachinePoolMachineV1Beta2Status(in *v1beta2.OCIMachinePoolMachineV1Beta2Status, out *OCIMachinePoolMachineV1Beta2Status, s conversion.Scope) error {
+	out.Initialization = (*PoolInitializationStatus)(unsafe.Pointer(in.Initialization))
 	out.Conditions = *(*[]metav1.Condition)(unsafe.Pointer(&in.Conditions))
 	return nil
 }
@@ -1027,6 +1039,7 @@ func Convert_v1beta2_OCIMachinePoolStatus_To_v1beta1_OCIMachinePoolStatus(in *v1
 }
 
 func autoConvert_v1beta1_OCIMachinePoolV1Beta2Status_To_v1beta2_OCIMachinePoolV1Beta2Status(in *OCIMachinePoolV1Beta2Status, out *v1beta2.OCIMachinePoolV1Beta2Status, s conversion.Scope) error {
+	out.Initialization = (*v1beta2.PoolInitializationStatus)(unsafe.Pointer(in.Initialization))
 	out.Conditions = *(*[]metav1.Condition)(unsafe.Pointer(&in.Conditions))
 	return nil
 }
@@ -1037,6 +1050,7 @@ func Convert_v1beta1_OCIMachinePoolV1Beta2Status_To_v1beta2_OCIMachinePoolV1Beta
 }
 
 func autoConvert_v1beta2_OCIMachinePoolV1Beta2Status_To_v1beta1_OCIMachinePoolV1Beta2Status(in *v1beta2.OCIMachinePoolV1Beta2Status, out *OCIMachinePoolV1Beta2Status, s conversion.Scope) error {
+	out.Initialization = (*PoolInitializationStatus)(unsafe.Pointer(in.Initialization))
 	out.Conditions = *(*[]metav1.Condition)(unsafe.Pointer(&in.Conditions))
 	return nil
 }
@@ -1261,6 +1275,7 @@ func Convert_v1beta2_OCIManagedMachinePoolTemplateList_To_v1beta1_OCIManagedMach
 }
 
 func autoConvert_v1beta1_OCIManagedMachinePoolTemplateResource_To_v1beta2_OCIManagedMachinePoolTemplateResource(in *OCIManagedMachinePoolTemplateResource, out *v1beta2.OCIManagedMachinePoolTemplateResource, s conversion.Scope) error {
+	out.ObjectMeta = in.ObjectMeta
 	if err := Convert_v1beta1_OCIManagedMachinePoolSpec_To_v1beta2_OCIManagedMachinePoolSpec(&in.Spec, &out.Spec, s); err != nil {
 		return err
 	}
@@ -1273,6 +1288,7 @@ func Convert_v1beta1_OCIManagedMachinePoolTemplateResource_To_v1beta2_OCIManaged
 }
 
 func autoConvert_v1beta2_OCIManagedMachinePoolTemplateResource_To_v1beta1_OCIManagedMachinePoolTemplateResource(in *v1beta2.OCIManagedMachinePoolTemplateResource, out *OCIManagedMachinePoolTemplateResource, s conversion.Scope) error {
+	out.ObjectMeta = in.ObjectMeta
 	if err := Convert_v1beta2_OCIManagedMachinePoolSpec_To_v1beta1_OCIManagedMachinePoolSpec(&in.Spec, &out.Spec, s); err != nil {
 		return err
 	}
@@ -1309,6 +1325,7 @@ func Convert_v1beta2_OCIManagedMachinePoolTemplateSpec_To_v1beta1_OCIManagedMach
 }
 
 func autoConvert_v1beta1_OCIManagedMachinePoolV1Beta2Status_To_v1beta2_OCIManagedMachinePoolV1Beta2Status(in *OCIManagedMachinePoolV1Beta2Status, out *v1beta2.OCIManagedMachinePoolV1Beta2Status, s conversion.Scope) error {
+	out.Initialization = (*v1beta2.PoolInitializationStatus)(unsafe.Pointer(in.Initialization))
 	out.Conditions = *(*[]metav1.Condition)(unsafe.Pointer(&in.Conditions))
 	return nil
 }
@@ -1319,6 +1336,7 @@ func Convert_v1beta1_OCIManagedMachinePoolV1Beta2Status_To_v1beta2_OCIManagedMac
 }
 
 func autoConvert_v1beta2_OCIManagedMachinePoolV1Beta2Status_To_v1beta1_OCIManagedMachinePoolV1Beta2Status(in *v1beta2.OCIManagedMachinePoolV1Beta2Status, out *OCIManagedMachinePoolV1Beta2Status, s conversion.Scope) error {
+	out.Initialization = (*PoolInitializationStatus)(unsafe.Pointer(in.Initialization))
 	out.Conditions = *(*[]metav1.Condition)(unsafe.Pointer(&in.Conditions))
 	return nil
 }
@@ -1455,6 +1473,7 @@ func Convert_v1beta2_OCIVirtualMachinePoolStatus_To_v1beta1_OCIVirtualMachinePoo
 }
 
 func autoConvert_v1beta1_OCIVirtualMachinePoolV1Beta2Status_To_v1beta2_OCIVirtualMachinePoolV1Beta2Status(in *OCIVirtualMachinePoolV1Beta2Status, out *v1beta2.OCIVirtualMachinePoolV1Beta2Status, s conversion.Scope) error {
+	out.Initialization = (*v1beta2.PoolInitializationStatus)(unsafe.Pointer(in.Initialization))
 	out.Conditions = *(*[]metav1.Condition)(unsafe.Pointer(&in.Conditions))
 	return nil
 }
@@ -1465,6 +1484,7 @@ func Convert_v1beta1_OCIVirtualMachinePoolV1Beta2Status_To_v1beta2_OCIVirtualMac
 }
 
 func autoConvert_v1beta2_OCIVirtualMachinePoolV1Beta2Status_To_v1beta1_OCIVirtualMachinePoolV1Beta2Status(in *v1beta2.OCIVirtualMachinePoolV1Beta2Status, out *OCIVirtualMachinePoolV1Beta2Status, s conversion.Scope) error {
+	out.Initialization = (*PoolInitializationStatus)(unsafe.Pointer(in.Initialization))
 	out.Conditions = *(*[]metav1.Condition)(unsafe.Pointer(&in.Conditions))
 	return nil
 }
@@ -1544,6 +1564,26 @@ func autoConvert_v1beta2_PodConfig_To_v1beta1_PodConfig(in *v1beta2.PodConfig, o
 // Convert_v1beta2_PodConfig_To_v1beta1_PodConfig is an autogenerated conversion function.
 func Convert_v1beta2_PodConfig_To_v1beta1_PodConfig(in *v1beta2.PodConfig, out *PodConfig, s conversion.Scope) error {
 	return autoConvert_v1beta2_PodConfig_To_v1beta1_PodConfig(in, out, s)
+}
+
+func autoConvert_v1beta1_PoolInitializationStatus_To_v1beta2_PoolInitializationStatus(in *PoolInitializationStatus, out *v1beta2.PoolInitializationStatus, s conversion.Scope) error {
+	out.Provisioned = (*bool)(unsafe.Pointer(in.Provisioned))
+	return nil
+}
+
+// Convert_v1beta1_PoolInitializationStatus_To_v1beta2_PoolInitializationStatus is an autogenerated conversion function.
+func Convert_v1beta1_PoolInitializationStatus_To_v1beta2_PoolInitializationStatus(in *PoolInitializationStatus, out *v1beta2.PoolInitializationStatus, s conversion.Scope) error {
+	return autoConvert_v1beta1_PoolInitializationStatus_To_v1beta2_PoolInitializationStatus(in, out, s)
+}
+
+func autoConvert_v1beta2_PoolInitializationStatus_To_v1beta1_PoolInitializationStatus(in *v1beta2.PoolInitializationStatus, out *PoolInitializationStatus, s conversion.Scope) error {
+	out.Provisioned = (*bool)(unsafe.Pointer(in.Provisioned))
+	return nil
+}
+
+// Convert_v1beta2_PoolInitializationStatus_To_v1beta1_PoolInitializationStatus is an autogenerated conversion function.
+func Convert_v1beta2_PoolInitializationStatus_To_v1beta1_PoolInitializationStatus(in *v1beta2.PoolInitializationStatus, out *PoolInitializationStatus, s conversion.Scope) error {
+	return autoConvert_v1beta2_PoolInitializationStatus_To_v1beta1_PoolInitializationStatus(in, out, s)
 }
 
 func autoConvert_v1beta1_ShapeConfig_To_v1beta2_ShapeConfig(in *ShapeConfig, out *v1beta2.ShapeConfig, s conversion.Scope) error {

@@ -19,12 +19,10 @@ package v1beta1
 import (
 	"github.com/oracle/cluster-api-provider-oci/exp/api/v1beta2"
 	utilconversion "sigs.k8s.io/cluster-api/util/conversion"
-	"sigs.k8s.io/controller-runtime/pkg/conversion"
 )
 
 // ConvertTo converts the v1beta1 OCIVirtualMachinePool receiver to a v1beta2 OCIVirtualMachinePool.
-func (src *OCIVirtualMachinePool) ConvertTo(dstRaw conversion.Hub) error {
-	dst := dstRaw.(*v1beta2.OCIVirtualMachinePool)
+func (src *OCIVirtualMachinePool) convertToV1Beta2(dst *v1beta2.OCIVirtualMachinePool) error {
 
 	if err := Convert_v1beta1_OCIVirtualMachinePool_To_v1beta2_OCIVirtualMachinePool(src, dst, nil); err != nil {
 		return err
@@ -39,15 +37,9 @@ func (src *OCIVirtualMachinePool) ConvertTo(dstRaw conversion.Hub) error {
 }
 
 // ConvertFrom converts receiver to a v1beta2 OCIVirtualMachinePool.
-func (r *OCIVirtualMachinePool) ConvertFrom(srcRaw conversion.Hub) error {
-	src := srcRaw.(*v1beta2.OCIVirtualMachinePool)
+func (r *OCIVirtualMachinePool) convertFromV1Beta2(src *v1beta2.OCIVirtualMachinePool) error {
 
 	if err := Convert_v1beta2_OCIVirtualMachinePool_To_v1beta1_OCIVirtualMachinePool(src, r, nil); err != nil {
-		return err
-	}
-
-	// Preserve Hub data on down-conversion.
-	if err := utilconversion.MarshalData(src, r); err != nil {
 		return err
 	}
 

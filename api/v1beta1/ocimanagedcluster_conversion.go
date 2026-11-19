@@ -19,12 +19,10 @@ package v1beta1
 import (
 	"github.com/oracle/cluster-api-provider-oci/api/v1beta2"
 	utilconversion "sigs.k8s.io/cluster-api/util/conversion"
-	"sigs.k8s.io/controller-runtime/pkg/conversion"
 )
 
 // ConvertTo converts the v1beta1 OCIManagedCluster receiver to a v1beta2 OCIManagedCluster.
-func (src *OCIManagedCluster) ConvertTo(dstRaw conversion.Hub) error {
-	dst := dstRaw.(*v1beta2.OCIManagedCluster)
+func (src *OCIManagedCluster) convertToV1Beta2(dst *v1beta2.OCIManagedCluster) error {
 
 	if err := Convert_v1beta1_OCIManagedCluster_To_v1beta2_OCIManagedCluster(src, dst, nil); err != nil {
 		return err
@@ -53,8 +51,7 @@ func (src *OCIManagedCluster) ConvertTo(dstRaw conversion.Hub) error {
 }
 
 // ConvertFrom converts receiver to a v1beta2 OCICluster.
-func (r *OCIManagedCluster) ConvertFrom(srcRaw conversion.Hub) error {
-	src := srcRaw.(*v1beta2.OCIManagedCluster)
+func (r *OCIManagedCluster) convertFromV1Beta2(src *v1beta2.OCIManagedCluster) error {
 
 	if err := Convert_v1beta2_OCIManagedCluster_To_v1beta1_OCIManagedCluster(src, r, nil); err != nil {
 		return err
@@ -65,11 +62,6 @@ func (r *OCIManagedCluster) ConvertFrom(srcRaw conversion.Hub) error {
 		return err
 	}
 	r.Status.AvailabilityDomains = ad
-
-	// Preserve Hub data on down-conversion.
-	if err := utilconversion.MarshalData(src, r); err != nil {
-		return err
-	}
 
 	return nil
 }

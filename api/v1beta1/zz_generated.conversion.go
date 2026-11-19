@@ -50,6 +50,26 @@ func RegisterConversions(s *runtime.Scheme) error {
 	}); err != nil {
 		return err
 	}
+	if err := s.AddGeneratedConversionFunc((*AddonError)(nil), (*v1beta2.AddonError)(nil), func(a, b interface{}, scope conversion.Scope) error {
+		return Convert_v1beta1_AddonError_To_v1beta2_AddonError(a.(*AddonError), b.(*v1beta2.AddonError), scope)
+	}); err != nil {
+		return err
+	}
+	if err := s.AddGeneratedConversionFunc((*v1beta2.AddonError)(nil), (*AddonError)(nil), func(a, b interface{}, scope conversion.Scope) error {
+		return Convert_v1beta2_AddonError_To_v1beta1_AddonError(a.(*v1beta2.AddonError), b.(*AddonError), scope)
+	}); err != nil {
+		return err
+	}
+	if err := s.AddGeneratedConversionFunc((*AddonStatus)(nil), (*v1beta2.AddonStatus)(nil), func(a, b interface{}, scope conversion.Scope) error {
+		return Convert_v1beta1_AddonStatus_To_v1beta2_AddonStatus(a.(*AddonStatus), b.(*v1beta2.AddonStatus), scope)
+	}); err != nil {
+		return err
+	}
+	if err := s.AddGeneratedConversionFunc((*v1beta2.AddonStatus)(nil), (*AddonStatus)(nil), func(a, b interface{}, scope conversion.Scope) error {
+		return Convert_v1beta2_AddonStatus_To_v1beta1_AddonStatus(a.(*v1beta2.AddonStatus), b.(*AddonStatus), scope)
+	}); err != nil {
+		return err
+	}
 	if err := s.AddGeneratedConversionFunc((*AdmissionControllerOptions)(nil), (*v1beta2.AdmissionControllerOptions)(nil), func(a, b interface{}, scope conversion.Scope) error {
 		return Convert_v1beta1_AdmissionControllerOptions_To_v1beta2_AdmissionControllerOptions(a.(*AdmissionControllerOptions), b.(*v1beta2.AdmissionControllerOptions), scope)
 	}); err != nil {
@@ -152,6 +172,16 @@ func RegisterConversions(s *runtime.Scheme) error {
 	}
 	if err := s.AddGeneratedConversionFunc((*v1beta2.ClusterPodNetworkOptions)(nil), (*ClusterPodNetworkOptions)(nil), func(a, b interface{}, scope conversion.Scope) error {
 		return Convert_v1beta2_ClusterPodNetworkOptions_To_v1beta1_ClusterPodNetworkOptions(a.(*v1beta2.ClusterPodNetworkOptions), b.(*ClusterPodNetworkOptions), scope)
+	}); err != nil {
+		return err
+	}
+	if err := s.AddGeneratedConversionFunc((*ControlPlaneInitializationStatus)(nil), (*v1beta2.ControlPlaneInitializationStatus)(nil), func(a, b interface{}, scope conversion.Scope) error {
+		return Convert_v1beta1_ControlPlaneInitializationStatus_To_v1beta2_ControlPlaneInitializationStatus(a.(*ControlPlaneInitializationStatus), b.(*v1beta2.ControlPlaneInitializationStatus), scope)
+	}); err != nil {
+		return err
+	}
+	if err := s.AddGeneratedConversionFunc((*v1beta2.ControlPlaneInitializationStatus)(nil), (*ControlPlaneInitializationStatus)(nil), func(a, b interface{}, scope conversion.Scope) error {
+		return Convert_v1beta2_ControlPlaneInitializationStatus_To_v1beta1_ControlPlaneInitializationStatus(a.(*v1beta2.ControlPlaneInitializationStatus), b.(*ControlPlaneInitializationStatus), scope)
 	}); err != nil {
 		return err
 	}
@@ -745,11 +775,6 @@ func RegisterConversions(s *runtime.Scheme) error {
 	}); err != nil {
 		return err
 	}
-	if err := s.AddGeneratedConversionFunc((*OCIManagedControlPlaneStatus)(nil), (*v1beta2.OCIManagedControlPlaneStatus)(nil), func(a, b interface{}, scope conversion.Scope) error {
-		return Convert_v1beta1_OCIManagedControlPlaneStatus_To_v1beta2_OCIManagedControlPlaneStatus(a.(*OCIManagedControlPlaneStatus), b.(*v1beta2.OCIManagedControlPlaneStatus), scope)
-	}); err != nil {
-		return err
-	}
 	if err := s.AddGeneratedConversionFunc((*OCIManagedControlPlaneTemplate)(nil), (*v1beta2.OCIManagedControlPlaneTemplate)(nil), func(a, b interface{}, scope conversion.Scope) error {
 		return Convert_v1beta1_OCIManagedControlPlaneTemplate_To_v1beta2_OCIManagedControlPlaneTemplate(a.(*OCIManagedControlPlaneTemplate), b.(*v1beta2.OCIManagedControlPlaneTemplate), scope)
 	}); err != nil {
@@ -787,11 +812,6 @@ func RegisterConversions(s *runtime.Scheme) error {
 	}
 	if err := s.AddGeneratedConversionFunc((*v1beta2.OCIManagedControlPlaneTemplateSpec)(nil), (*OCIManagedControlPlaneTemplateSpec)(nil), func(a, b interface{}, scope conversion.Scope) error {
 		return Convert_v1beta2_OCIManagedControlPlaneTemplateSpec_To_v1beta1_OCIManagedControlPlaneTemplateSpec(a.(*v1beta2.OCIManagedControlPlaneTemplateSpec), b.(*OCIManagedControlPlaneTemplateSpec), scope)
-	}); err != nil {
-		return err
-	}
-	if err := s.AddGeneratedConversionFunc((*OCIManagedControlPlaneV1Beta2Status)(nil), (*v1beta2.OCIManagedControlPlaneV1Beta2Status)(nil), func(a, b interface{}, scope conversion.Scope) error {
-		return Convert_v1beta1_OCIManagedControlPlaneV1Beta2Status_To_v1beta2_OCIManagedControlPlaneV1Beta2Status(a.(*OCIManagedControlPlaneV1Beta2Status), b.(*v1beta2.OCIManagedControlPlaneV1Beta2Status), scope)
 	}); err != nil {
 		return err
 	}
@@ -847,6 +867,16 @@ func RegisterConversions(s *runtime.Scheme) error {
 	}
 	if err := s.AddGeneratedConversionFunc((*v1beta2.RemotePeeringConnection)(nil), (*RemotePeeringConnection)(nil), func(a, b interface{}, scope conversion.Scope) error {
 		return Convert_v1beta2_RemotePeeringConnection_To_v1beta1_RemotePeeringConnection(a.(*v1beta2.RemotePeeringConnection), b.(*RemotePeeringConnection), scope)
+	}); err != nil {
+		return err
+	}
+	if err := s.AddGeneratedConversionFunc((*ResourceInitializationStatus)(nil), (*v1beta2.ResourceInitializationStatus)(nil), func(a, b interface{}, scope conversion.Scope) error {
+		return Convert_v1beta1_ResourceInitializationStatus_To_v1beta2_ResourceInitializationStatus(a.(*ResourceInitializationStatus), b.(*v1beta2.ResourceInitializationStatus), scope)
+	}); err != nil {
+		return err
+	}
+	if err := s.AddGeneratedConversionFunc((*v1beta2.ResourceInitializationStatus)(nil), (*ResourceInitializationStatus)(nil), func(a, b interface{}, scope conversion.Scope) error {
+		return Convert_v1beta2_ResourceInitializationStatus_To_v1beta1_ResourceInitializationStatus(a.(*v1beta2.ResourceInitializationStatus), b.(*ResourceInitializationStatus), scope)
 	}); err != nil {
 		return err
 	}
@@ -960,6 +990,16 @@ func RegisterConversions(s *runtime.Scheme) error {
 	}); err != nil {
 		return err
 	}
+	if err := s.AddConversionFunc((*OCIManagedControlPlaneStatus)(nil), (*v1beta2.OCIManagedControlPlaneStatus)(nil), func(a, b interface{}, scope conversion.Scope) error {
+		return Convert_v1beta1_OCIManagedControlPlaneStatus_To_v1beta2_OCIManagedControlPlaneStatus(a.(*OCIManagedControlPlaneStatus), b.(*v1beta2.OCIManagedControlPlaneStatus), scope)
+	}); err != nil {
+		return err
+	}
+	if err := s.AddConversionFunc((*OCIManagedControlPlaneV1Beta2Status)(nil), (*v1beta2.OCIManagedControlPlaneV1Beta2Status)(nil), func(a, b interface{}, scope conversion.Scope) error {
+		return Convert_v1beta1_OCIManagedControlPlaneV1Beta2Status_To_v1beta2_OCIManagedControlPlaneV1Beta2Status(a.(*OCIManagedControlPlaneV1Beta2Status), b.(*v1beta2.OCIManagedControlPlaneV1Beta2Status), scope)
+	}); err != nil {
+		return err
+	}
 	if err := s.AddConversionFunc((*VCN)(nil), (*v1beta2.VCN)(nil), func(a, b interface{}, scope conversion.Scope) error {
 		return Convert_v1beta1_VCN_To_v1beta2_VCN(a.(*VCN), b.(*v1beta2.VCN), scope)
 	}); err != nil {
@@ -1023,6 +1063,54 @@ func autoConvert_v1beta2_AddOnOptions_To_v1beta1_AddOnOptions(in *v1beta2.AddOnO
 // Convert_v1beta2_AddOnOptions_To_v1beta1_AddOnOptions is an autogenerated conversion function.
 func Convert_v1beta2_AddOnOptions_To_v1beta1_AddOnOptions(in *v1beta2.AddOnOptions, out *AddOnOptions, s conversion.Scope) error {
 	return autoConvert_v1beta2_AddOnOptions_To_v1beta1_AddOnOptions(in, out, s)
+}
+
+func autoConvert_v1beta1_AddonError_To_v1beta2_AddonError(in *AddonError, out *v1beta2.AddonError, s conversion.Scope) error {
+	out.Code = (*string)(unsafe.Pointer(in.Code))
+	out.Message = (*string)(unsafe.Pointer(in.Message))
+	out.Status = (*string)(unsafe.Pointer(in.Status))
+	return nil
+}
+
+// Convert_v1beta1_AddonError_To_v1beta2_AddonError is an autogenerated conversion function.
+func Convert_v1beta1_AddonError_To_v1beta2_AddonError(in *AddonError, out *v1beta2.AddonError, s conversion.Scope) error {
+	return autoConvert_v1beta1_AddonError_To_v1beta2_AddonError(in, out, s)
+}
+
+func autoConvert_v1beta2_AddonError_To_v1beta1_AddonError(in *v1beta2.AddonError, out *AddonError, s conversion.Scope) error {
+	out.Code = (*string)(unsafe.Pointer(in.Code))
+	out.Message = (*string)(unsafe.Pointer(in.Message))
+	out.Status = (*string)(unsafe.Pointer(in.Status))
+	return nil
+}
+
+// Convert_v1beta2_AddonError_To_v1beta1_AddonError is an autogenerated conversion function.
+func Convert_v1beta2_AddonError_To_v1beta1_AddonError(in *v1beta2.AddonError, out *AddonError, s conversion.Scope) error {
+	return autoConvert_v1beta2_AddonError_To_v1beta1_AddonError(in, out, s)
+}
+
+func autoConvert_v1beta1_AddonStatus_To_v1beta2_AddonStatus(in *AddonStatus, out *v1beta2.AddonStatus, s conversion.Scope) error {
+	out.CurrentlyInstalledVersion = (*string)(unsafe.Pointer(in.CurrentlyInstalledVersion))
+	out.AddonError = (*v1beta2.AddonError)(unsafe.Pointer(in.AddonError))
+	out.LifecycleState = (*string)(unsafe.Pointer(in.LifecycleState))
+	return nil
+}
+
+// Convert_v1beta1_AddonStatus_To_v1beta2_AddonStatus is an autogenerated conversion function.
+func Convert_v1beta1_AddonStatus_To_v1beta2_AddonStatus(in *AddonStatus, out *v1beta2.AddonStatus, s conversion.Scope) error {
+	return autoConvert_v1beta1_AddonStatus_To_v1beta2_AddonStatus(in, out, s)
+}
+
+func autoConvert_v1beta2_AddonStatus_To_v1beta1_AddonStatus(in *v1beta2.AddonStatus, out *AddonStatus, s conversion.Scope) error {
+	out.CurrentlyInstalledVersion = (*string)(unsafe.Pointer(in.CurrentlyInstalledVersion))
+	out.AddonError = (*AddonError)(unsafe.Pointer(in.AddonError))
+	out.LifecycleState = (*string)(unsafe.Pointer(in.LifecycleState))
+	return nil
+}
+
+// Convert_v1beta2_AddonStatus_To_v1beta1_AddonStatus is an autogenerated conversion function.
+func Convert_v1beta2_AddonStatus_To_v1beta1_AddonStatus(in *v1beta2.AddonStatus, out *AddonStatus, s conversion.Scope) error {
+	return autoConvert_v1beta2_AddonStatus_To_v1beta1_AddonStatus(in, out, s)
 }
 
 func autoConvert_v1beta1_AdmissionControllerOptions_To_v1beta2_AdmissionControllerOptions(in *AdmissionControllerOptions, out *v1beta2.AdmissionControllerOptions, s conversion.Scope) error {
@@ -1324,6 +1412,26 @@ func autoConvert_v1beta2_ClusterPodNetworkOptions_To_v1beta1_ClusterPodNetworkOp
 // Convert_v1beta2_ClusterPodNetworkOptions_To_v1beta1_ClusterPodNetworkOptions is an autogenerated conversion function.
 func Convert_v1beta2_ClusterPodNetworkOptions_To_v1beta1_ClusterPodNetworkOptions(in *v1beta2.ClusterPodNetworkOptions, out *ClusterPodNetworkOptions, s conversion.Scope) error {
 	return autoConvert_v1beta2_ClusterPodNetworkOptions_To_v1beta1_ClusterPodNetworkOptions(in, out, s)
+}
+
+func autoConvert_v1beta1_ControlPlaneInitializationStatus_To_v1beta2_ControlPlaneInitializationStatus(in *ControlPlaneInitializationStatus, out *v1beta2.ControlPlaneInitializationStatus, s conversion.Scope) error {
+	out.ControlPlaneInitialized = (*bool)(unsafe.Pointer(in.ControlPlaneInitialized))
+	return nil
+}
+
+// Convert_v1beta1_ControlPlaneInitializationStatus_To_v1beta2_ControlPlaneInitializationStatus is an autogenerated conversion function.
+func Convert_v1beta1_ControlPlaneInitializationStatus_To_v1beta2_ControlPlaneInitializationStatus(in *ControlPlaneInitializationStatus, out *v1beta2.ControlPlaneInitializationStatus, s conversion.Scope) error {
+	return autoConvert_v1beta1_ControlPlaneInitializationStatus_To_v1beta2_ControlPlaneInitializationStatus(in, out, s)
+}
+
+func autoConvert_v1beta2_ControlPlaneInitializationStatus_To_v1beta1_ControlPlaneInitializationStatus(in *v1beta2.ControlPlaneInitializationStatus, out *ControlPlaneInitializationStatus, s conversion.Scope) error {
+	out.ControlPlaneInitialized = (*bool)(unsafe.Pointer(in.ControlPlaneInitialized))
+	return nil
+}
+
+// Convert_v1beta2_ControlPlaneInitializationStatus_To_v1beta1_ControlPlaneInitializationStatus is an autogenerated conversion function.
+func Convert_v1beta2_ControlPlaneInitializationStatus_To_v1beta1_ControlPlaneInitializationStatus(in *v1beta2.ControlPlaneInitializationStatus, out *ControlPlaneInitializationStatus, s conversion.Scope) error {
+	return autoConvert_v1beta2_ControlPlaneInitializationStatus_To_v1beta1_ControlPlaneInitializationStatus(in, out, s)
 }
 
 func autoConvert_v1beta1_DRG_To_v1beta2_DRG(in *DRG, out *v1beta2.DRG, s conversion.Scope) error {
@@ -2475,6 +2583,7 @@ func Convert_v1beta2_OCIClusterTemplateList_To_v1beta1_OCIClusterTemplateList(in
 }
 
 func autoConvert_v1beta1_OCIClusterTemplateResource_To_v1beta2_OCIClusterTemplateResource(in *OCIClusterTemplateResource, out *v1beta2.OCIClusterTemplateResource, s conversion.Scope) error {
+	out.ObjectMeta = in.ObjectMeta
 	if err := Convert_v1beta1_OCIClusterSpec_To_v1beta2_OCIClusterSpec(&in.Spec, &out.Spec, s); err != nil {
 		return err
 	}
@@ -2487,6 +2596,7 @@ func Convert_v1beta1_OCIClusterTemplateResource_To_v1beta2_OCIClusterTemplateRes
 }
 
 func autoConvert_v1beta2_OCIClusterTemplateResource_To_v1beta1_OCIClusterTemplateResource(in *v1beta2.OCIClusterTemplateResource, out *OCIClusterTemplateResource, s conversion.Scope) error {
+	out.ObjectMeta = in.ObjectMeta
 	if err := Convert_v1beta2_OCIClusterSpec_To_v1beta1_OCIClusterSpec(&in.Spec, &out.Spec, s); err != nil {
 		return err
 	}
@@ -2523,6 +2633,7 @@ func Convert_v1beta2_OCIClusterTemplateSpec_To_v1beta1_OCIClusterTemplateSpec(in
 }
 
 func autoConvert_v1beta1_OCIClusterV1Beta2Status_To_v1beta2_OCIClusterV1Beta2Status(in *OCIClusterV1Beta2Status, out *v1beta2.OCIClusterV1Beta2Status, s conversion.Scope) error {
+	out.Initialization = (*v1beta2.ResourceInitializationStatus)(unsafe.Pointer(in.Initialization))
 	out.Conditions = *(*[]v1.Condition)(unsafe.Pointer(&in.Conditions))
 	return nil
 }
@@ -2533,6 +2644,7 @@ func Convert_v1beta1_OCIClusterV1Beta2Status_To_v1beta2_OCIClusterV1Beta2Status(
 }
 
 func autoConvert_v1beta2_OCIClusterV1Beta2Status_To_v1beta1_OCIClusterV1Beta2Status(in *v1beta2.OCIClusterV1Beta2Status, out *OCIClusterV1Beta2Status, s conversion.Scope) error {
+	out.Initialization = (*ResourceInitializationStatus)(unsafe.Pointer(in.Initialization))
 	out.Conditions = *(*[]v1.Condition)(unsafe.Pointer(&in.Conditions))
 	return nil
 }
@@ -2807,6 +2919,7 @@ func Convert_v1beta2_OCIMachineTemplateList_To_v1beta1_OCIMachineTemplateList(in
 }
 
 func autoConvert_v1beta1_OCIMachineTemplateResource_To_v1beta2_OCIMachineTemplateResource(in *OCIMachineTemplateResource, out *v1beta2.OCIMachineTemplateResource, s conversion.Scope) error {
+	out.ObjectMeta = in.ObjectMeta
 	if err := Convert_v1beta1_OCIMachineSpec_To_v1beta2_OCIMachineSpec(&in.Spec, &out.Spec, s); err != nil {
 		return err
 	}
@@ -2819,6 +2932,7 @@ func Convert_v1beta1_OCIMachineTemplateResource_To_v1beta2_OCIMachineTemplateRes
 }
 
 func autoConvert_v1beta2_OCIMachineTemplateResource_To_v1beta1_OCIMachineTemplateResource(in *v1beta2.OCIMachineTemplateResource, out *OCIMachineTemplateResource, s conversion.Scope) error {
+	out.ObjectMeta = in.ObjectMeta
 	if err := Convert_v1beta2_OCIMachineSpec_To_v1beta1_OCIMachineSpec(&in.Spec, &out.Spec, s); err != nil {
 		return err
 	}
@@ -2855,6 +2969,7 @@ func Convert_v1beta2_OCIMachineTemplateSpec_To_v1beta1_OCIMachineTemplateSpec(in
 }
 
 func autoConvert_v1beta1_OCIMachineV1Beta2Status_To_v1beta2_OCIMachineV1Beta2Status(in *OCIMachineV1Beta2Status, out *v1beta2.OCIMachineV1Beta2Status, s conversion.Scope) error {
+	out.Initialization = (*v1beta2.ResourceInitializationStatus)(unsafe.Pointer(in.Initialization))
 	out.Conditions = *(*[]v1.Condition)(unsafe.Pointer(&in.Conditions))
 	return nil
 }
@@ -2865,6 +2980,7 @@ func Convert_v1beta1_OCIMachineV1Beta2Status_To_v1beta2_OCIMachineV1Beta2Status(
 }
 
 func autoConvert_v1beta2_OCIMachineV1Beta2Status_To_v1beta1_OCIMachineV1Beta2Status(in *v1beta2.OCIMachineV1Beta2Status, out *OCIMachineV1Beta2Status, s conversion.Scope) error {
+	out.Initialization = (*ResourceInitializationStatus)(unsafe.Pointer(in.Initialization))
 	out.Conditions = *(*[]v1.Condition)(unsafe.Pointer(&in.Conditions))
 	return nil
 }
@@ -3074,6 +3190,7 @@ func Convert_v1beta2_OCIManagedClusterTemplateList_To_v1beta1_OCIManagedClusterT
 }
 
 func autoConvert_v1beta1_OCIManagedClusterTemplateResource_To_v1beta2_OCIManagedClusterTemplateResource(in *OCIManagedClusterTemplateResource, out *v1beta2.OCIManagedClusterTemplateResource, s conversion.Scope) error {
+	out.ObjectMeta = in.ObjectMeta
 	if err := Convert_v1beta1_OCIManagedClusterSpec_To_v1beta2_OCIManagedClusterSpec(&in.Spec, &out.Spec, s); err != nil {
 		return err
 	}
@@ -3086,6 +3203,7 @@ func Convert_v1beta1_OCIManagedClusterTemplateResource_To_v1beta2_OCIManagedClus
 }
 
 func autoConvert_v1beta2_OCIManagedClusterTemplateResource_To_v1beta1_OCIManagedClusterTemplateResource(in *v1beta2.OCIManagedClusterTemplateResource, out *OCIManagedClusterTemplateResource, s conversion.Scope) error {
+	out.ObjectMeta = in.ObjectMeta
 	if err := Convert_v1beta2_OCIManagedClusterSpec_To_v1beta1_OCIManagedClusterSpec(&in.Spec, &out.Spec, s); err != nil {
 		return err
 	}
@@ -3122,6 +3240,7 @@ func Convert_v1beta2_OCIManagedClusterTemplateSpec_To_v1beta1_OCIManagedClusterT
 }
 
 func autoConvert_v1beta1_OCIManagedClusterV1Beta2Status_To_v1beta2_OCIManagedClusterV1Beta2Status(in *OCIManagedClusterV1Beta2Status, out *v1beta2.OCIManagedClusterV1Beta2Status, s conversion.Scope) error {
+	out.Initialization = (*v1beta2.ResourceInitializationStatus)(unsafe.Pointer(in.Initialization))
 	out.Conditions = *(*[]v1.Condition)(unsafe.Pointer(&in.Conditions))
 	return nil
 }
@@ -3132,6 +3251,7 @@ func Convert_v1beta1_OCIManagedClusterV1Beta2Status_To_v1beta2_OCIManagedCluster
 }
 
 func autoConvert_v1beta2_OCIManagedClusterV1Beta2Status_To_v1beta1_OCIManagedClusterV1Beta2Status(in *v1beta2.OCIManagedClusterV1Beta2Status, out *OCIManagedClusterV1Beta2Status, s conversion.Scope) error {
+	out.Initialization = (*ResourceInitializationStatus)(unsafe.Pointer(in.Initialization))
 	out.Conditions = *(*[]v1.Condition)(unsafe.Pointer(&in.Conditions))
 	return nil
 }
@@ -3253,13 +3373,16 @@ func autoConvert_v1beta1_OCIManagedControlPlaneStatus_To_v1beta2_OCIManagedContr
 	out.Conditions = *(*corev1beta1.Conditions)(unsafe.Pointer(&in.Conditions))
 	out.Version = (*string)(unsafe.Pointer(in.Version))
 	out.Initialized = in.Initialized
-	out.V1Beta2 = (*v1beta2.OCIManagedControlPlaneV1Beta2Status)(unsafe.Pointer(in.V1Beta2))
+	if in.V1Beta2 != nil {
+		in, out := &in.V1Beta2, &out.V1Beta2
+		*out = new(v1beta2.OCIManagedControlPlaneV1Beta2Status)
+		if err := Convert_v1beta1_OCIManagedControlPlaneV1Beta2Status_To_v1beta2_OCIManagedControlPlaneV1Beta2Status(*in, *out, s); err != nil {
+			return err
+		}
+	} else {
+		out.V1Beta2 = nil
+	}
 	return nil
-}
-
-// Convert_v1beta1_OCIManagedControlPlaneStatus_To_v1beta2_OCIManagedControlPlaneStatus is an autogenerated conversion function.
-func Convert_v1beta1_OCIManagedControlPlaneStatus_To_v1beta2_OCIManagedControlPlaneStatus(in *OCIManagedControlPlaneStatus, out *v1beta2.OCIManagedControlPlaneStatus, s conversion.Scope) error {
-	return autoConvert_v1beta1_OCIManagedControlPlaneStatus_To_v1beta2_OCIManagedControlPlaneStatus(in, out, s)
 }
 
 func autoConvert_v1beta2_OCIManagedControlPlaneStatus_To_v1beta1_OCIManagedControlPlaneStatus(in *v1beta2.OCIManagedControlPlaneStatus, out *OCIManagedControlPlaneStatus, s conversion.Scope) error {
@@ -3268,7 +3391,15 @@ func autoConvert_v1beta2_OCIManagedControlPlaneStatus_To_v1beta1_OCIManagedContr
 	out.Version = (*string)(unsafe.Pointer(in.Version))
 	// WARNING: in.AddonStatus requires manual conversion: does not exist in peer-type
 	out.Initialized = in.Initialized
-	out.V1Beta2 = (*OCIManagedControlPlaneV1Beta2Status)(unsafe.Pointer(in.V1Beta2))
+	if in.V1Beta2 != nil {
+		in, out := &in.V1Beta2, &out.V1Beta2
+		*out = new(OCIManagedControlPlaneV1Beta2Status)
+		if err := Convert_v1beta2_OCIManagedControlPlaneV1Beta2Status_To_v1beta1_OCIManagedControlPlaneV1Beta2Status(*in, *out, s); err != nil {
+			return err
+		}
+	} else {
+		out.V1Beta2 = nil
+	}
 	return nil
 }
 
@@ -3341,6 +3472,7 @@ func Convert_v1beta2_OCIManagedControlPlaneTemplateList_To_v1beta1_OCIManagedCon
 }
 
 func autoConvert_v1beta1_OCIManagedControlPlaneTemplateResource_To_v1beta2_OCIManagedControlPlaneTemplateResource(in *OCIManagedControlPlaneTemplateResource, out *v1beta2.OCIManagedControlPlaneTemplateResource, s conversion.Scope) error {
+	out.ObjectMeta = in.ObjectMeta
 	if err := Convert_v1beta1_OCIManagedControlPlaneSpec_To_v1beta2_OCIManagedControlPlaneSpec(&in.Spec, &out.Spec, s); err != nil {
 		return err
 	}
@@ -3353,6 +3485,7 @@ func Convert_v1beta1_OCIManagedControlPlaneTemplateResource_To_v1beta2_OCIManage
 }
 
 func autoConvert_v1beta2_OCIManagedControlPlaneTemplateResource_To_v1beta1_OCIManagedControlPlaneTemplateResource(in *v1beta2.OCIManagedControlPlaneTemplateResource, out *OCIManagedControlPlaneTemplateResource, s conversion.Scope) error {
+	out.ObjectMeta = in.ObjectMeta
 	if err := Convert_v1beta2_OCIManagedControlPlaneSpec_To_v1beta1_OCIManagedControlPlaneSpec(&in.Spec, &out.Spec, s); err != nil {
 		return err
 	}
@@ -3389,16 +3522,14 @@ func Convert_v1beta2_OCIManagedControlPlaneTemplateSpec_To_v1beta1_OCIManagedCon
 }
 
 func autoConvert_v1beta1_OCIManagedControlPlaneV1Beta2Status_To_v1beta2_OCIManagedControlPlaneV1Beta2Status(in *OCIManagedControlPlaneV1Beta2Status, out *v1beta2.OCIManagedControlPlaneV1Beta2Status, s conversion.Scope) error {
+	// WARNING: in.AddonStatus requires manual conversion: does not exist in peer-type
+	out.Initialization = (*v1beta2.ControlPlaneInitializationStatus)(unsafe.Pointer(in.Initialization))
 	out.Conditions = *(*[]v1.Condition)(unsafe.Pointer(&in.Conditions))
 	return nil
 }
 
-// Convert_v1beta1_OCIManagedControlPlaneV1Beta2Status_To_v1beta2_OCIManagedControlPlaneV1Beta2Status is an autogenerated conversion function.
-func Convert_v1beta1_OCIManagedControlPlaneV1Beta2Status_To_v1beta2_OCIManagedControlPlaneV1Beta2Status(in *OCIManagedControlPlaneV1Beta2Status, out *v1beta2.OCIManagedControlPlaneV1Beta2Status, s conversion.Scope) error {
-	return autoConvert_v1beta1_OCIManagedControlPlaneV1Beta2Status_To_v1beta2_OCIManagedControlPlaneV1Beta2Status(in, out, s)
-}
-
 func autoConvert_v1beta2_OCIManagedControlPlaneV1Beta2Status_To_v1beta1_OCIManagedControlPlaneV1Beta2Status(in *v1beta2.OCIManagedControlPlaneV1Beta2Status, out *OCIManagedControlPlaneV1Beta2Status, s conversion.Scope) error {
+	out.Initialization = (*ControlPlaneInitializationStatus)(unsafe.Pointer(in.Initialization))
 	out.Conditions = *(*[]v1.Condition)(unsafe.Pointer(&in.Conditions))
 	return nil
 }
@@ -3560,6 +3691,26 @@ func autoConvert_v1beta2_RemotePeeringConnection_To_v1beta1_RemotePeeringConnect
 // Convert_v1beta2_RemotePeeringConnection_To_v1beta1_RemotePeeringConnection is an autogenerated conversion function.
 func Convert_v1beta2_RemotePeeringConnection_To_v1beta1_RemotePeeringConnection(in *v1beta2.RemotePeeringConnection, out *RemotePeeringConnection, s conversion.Scope) error {
 	return autoConvert_v1beta2_RemotePeeringConnection_To_v1beta1_RemotePeeringConnection(in, out, s)
+}
+
+func autoConvert_v1beta1_ResourceInitializationStatus_To_v1beta2_ResourceInitializationStatus(in *ResourceInitializationStatus, out *v1beta2.ResourceInitializationStatus, s conversion.Scope) error {
+	out.Provisioned = (*bool)(unsafe.Pointer(in.Provisioned))
+	return nil
+}
+
+// Convert_v1beta1_ResourceInitializationStatus_To_v1beta2_ResourceInitializationStatus is an autogenerated conversion function.
+func Convert_v1beta1_ResourceInitializationStatus_To_v1beta2_ResourceInitializationStatus(in *ResourceInitializationStatus, out *v1beta2.ResourceInitializationStatus, s conversion.Scope) error {
+	return autoConvert_v1beta1_ResourceInitializationStatus_To_v1beta2_ResourceInitializationStatus(in, out, s)
+}
+
+func autoConvert_v1beta2_ResourceInitializationStatus_To_v1beta1_ResourceInitializationStatus(in *v1beta2.ResourceInitializationStatus, out *ResourceInitializationStatus, s conversion.Scope) error {
+	out.Provisioned = (*bool)(unsafe.Pointer(in.Provisioned))
+	return nil
+}
+
+// Convert_v1beta2_ResourceInitializationStatus_To_v1beta1_ResourceInitializationStatus is an autogenerated conversion function.
+func Convert_v1beta2_ResourceInitializationStatus_To_v1beta1_ResourceInitializationStatus(in *v1beta2.ResourceInitializationStatus, out *ResourceInitializationStatus, s conversion.Scope) error {
+	return autoConvert_v1beta2_ResourceInitializationStatus_To_v1beta1_ResourceInitializationStatus(in, out, s)
 }
 
 func autoConvert_v1beta1_SecurityList_To_v1beta2_SecurityList(in *SecurityList, out *v1beta2.SecurityList, s conversion.Scope) error {
