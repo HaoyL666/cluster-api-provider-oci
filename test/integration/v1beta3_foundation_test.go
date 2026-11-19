@@ -37,9 +37,9 @@ import (
 	controllerenvtest "sigs.k8s.io/controller-runtime/pkg/envtest"
 )
 
-func TestV1Beta3BridgeRemainsUnserved(t *testing.T) {
+func TestV1Beta3ServedWithV1Beta2Storage(t *testing.T) {
 	g := NewWithT(t)
-	// V3 is registered as an internal conversion hub, while its HTTP API is unserved.
+	// Serving v3 does not switch storage, identity, controllers, or contract labels.
 	g.Expect(testEnvironment.GetScheme().IsVersionRegistered(next.GroupVersion)).To(BeTrue())
 	extensions, err := apiextensionsclient.NewForConfig(testEnvironment.Config)
 	g.Expect(err).NotTo(HaveOccurred())
@@ -48,6 +48,8 @@ func TestV1Beta3BridgeRemainsUnserved(t *testing.T) {
 		crd, err := extensions.ApiextensionsV1().CustomResourceDefinitions().Get(testContext, name+"."+next.GroupVersion.Group, metav1.GetOptions{})
 		g.Expect(err).NotTo(HaveOccurred())
 		g.Expect(crd.Spec.Versions).To(HaveLen(3))
+		g.Expect(crd.Labels["cluster.x-k8s.io/v1beta2"]).To(BeEmpty())
+		g.Expect(crd.Status.StoredVersions).To(Equal([]string{"v1beta2"}))
 		for _, version := range crd.Spec.Versions {
 			switch version.Name {
 			case "v1beta1":
@@ -57,7 +59,7 @@ func TestV1Beta3BridgeRemainsUnserved(t *testing.T) {
 				g.Expect(version.Served).To(BeTrue())
 				g.Expect(version.Storage).To(BeTrue())
 			case "v1beta3":
-				g.Expect(version.Served).To(BeFalse())
+				g.Expect(version.Served).To(BeTrue())
 				g.Expect(version.Storage).To(BeFalse())
 			default:
 				t.Fatalf("unexpected version %s", version.Name)
@@ -69,8 +71,9 @@ func TestV1Beta3BridgeRemainsUnserved(t *testing.T) {
 	g.Expect(identity.Spec.Versions).To(HaveLen(2))
 	d, err := discovery.NewDiscoveryClientForConfig(testEnvironment.Config)
 	g.Expect(err).NotTo(HaveOccurred())
-	_, err = d.ServerResourcesForGroupVersion(next.GroupVersion.String())
-	g.Expect(apierrors.IsNotFound(err)).To(BeTrue(), "inactive API was exposed: %v", err)
+	resources, err := d.ServerResourcesForGroupVersion(next.GroupVersion.String())
+	g.Expect(err).NotTo(HaveOccurred())
+	g.Expect(resources.APIResources).NotTo(BeEmpty())
 }
 
 func TestV1Beta3SchemaValidationInIsolatedAPIServer(t *testing.T) {
@@ -95,7 +98,8 @@ func TestV1Beta3SchemaValidationInIsolatedAPIServer(t *testing.T) {
 		copy.Spec.Conversion = &apiextensionsv1.CustomResourceConversion{Strategy: apiextensionsv1.NoneConverter}
 		crds = append(crds, copy)
 	}
-	// Only these isolated validation copies are served. The management harness keeps v2 storage and controllers.
+	// These single-version copies isolate schema validation from conversion/admission.
+	// The management harness serves all three versions with v2 storage and controllers.
 	scheme := runtime.NewScheme()
 	g.Expect(corev1.AddToScheme(scheme)).To(Succeed())
 	g.Expect(next.AddToScheme(scheme)).To(Succeed())

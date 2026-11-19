@@ -29,15 +29,13 @@ import (
 
 var virtualMpLogger = ctrl.Log.WithName("ocivirtualmachinepool-resource")
 
+// +k8s:conversion-gen=false
 type OCIVirtualMachinePoolWebhook struct{}
 
 var (
 	_ webhook.CustomDefaulter = &OCIVirtualMachinePoolWebhook{}
 	_ webhook.CustomValidator = &OCIVirtualMachinePoolWebhook{}
 )
-
-// +kubebuilder:webhook:verbs=create;update,path=/validate-infrastructure-cluster-x-k8s-io-v1beta2-ocivirtualmachinepool,mutating=false,failurePolicy=fail,matchPolicy=Equivalent,groups=infrastructure.cluster.x-k8s.io,resources=ocivirtualmachinepools,versions=v1beta2,name=validation.ocivirtualmachinepool.infrastructure.cluster.x-k8s.io,sideEffects=None,admissionReviewVersions=v1beta1
-// +kubebuilder:webhook:verbs=create;update,path=/mutate-infrastructure-cluster-x-k8s-io-v1beta2-ocivirtualmachinepool,mutating=true,failurePolicy=fail,matchPolicy=Equivalent,groups=infrastructure.cluster.x-k8s.io,resources=ocivirtualmachinepools,versions=v1beta2,name=default.ocivirtualmachinepool.infrastructure.cluster.x-k8s.io,sideEffects=None,admissionReviewVersions=v1beta1
 
 func (m *OCIVirtualMachinePool) SetupWebhookWithManager(mgr ctrl.Manager) error {
 	w := new(OCIVirtualMachinePoolWebhook)

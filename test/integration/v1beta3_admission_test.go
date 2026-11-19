@@ -1,0 +1,95 @@
+//go:build integration
+
+/*
+Copyright (c) 2026 Oracle and/or its affiliates.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+*/
+
+package integration_test
+
+import (
+	"strings"
+	"testing"
+
+	. "github.com/onsi/gomega"
+	v3 "github.com/oracle/cluster-api-provider-oci/api/v1beta3"
+	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+)
+
+func TestV1Beta3AdmissionAcrossServedVersions(t *testing.T) {
+	g := NewWithT(t)
+	c, err := client.New(testEnvironment.Config, client.Options{Scheme: testEnvironment.GetScheme()})
+	g.Expect(err).NotTo(HaveOccurred())
+	namespace := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{GenerateName: "v3-admission-"}}
+	g.Expect(c.Create(testContext, namespace)).To(Succeed())
+	for _, version := range []string{"v1beta1", "v1beta2", "v1beta3"} {
+		for _, tc := range []struct {
+			kind        string
+			defaultPath []string
+			wantDefault interface{}
+			invalidPath []string
+			invalid     string
+		}{
+			{"OCICluster", []string{"networkSpec", "apiServerLoadBalancer", "networkVisibility"}, "Inherited", []string{"compartmentId"}, "invalid"},
+			{"OCIManagedCluster", []string{"networkSpec", "vcn", "cidr"}, v3.VcnDefaultCidr, []string{"compartmentId"}, "invalid"},
+			{"OCIMachineTemplate", nil, nil, []string{"template", "spec", "shape"}, ""},
+			{"OCIManagedControlPlane", []string{"clusterPodNetworkOptions"}, []interface{}{map[string]interface{}{"cniType": "OCI_VCN_IP_NATIVE"}}, nil, ""},
+			{"OCIManagedMachinePool", []string{"nodePoolNodeConfig", "nodePoolPodNetworkOptionDetails", "cniType"}, "OCI_VCN_IP_NATIVE", []string{"version"}, "not-a-version"},
+			{"OCIVirtualMachinePool", []string{"podConfiguration", "shape"}, "Pod.Standard.E4.Flex", nil, ""},
+		} {
+			t.Run(version+"/"+tc.kind, func(t *testing.T) {
+				g := NewWithT(t)
+				object := bridgeObject(tc.kind, version, namespace.Name, strings.ToLower(tc.kind)+"-"+version)
+				g.Expect(c.Create(testContext, object)).To(Succeed())
+				g.Expect(c.Get(testContext, client.ObjectKeyFromObject(object), object)).To(Succeed())
+				if tc.defaultPath != nil {
+					value, found, err := unstructured.NestedFieldNoCopy(object.Object, append([]string{"spec"}, tc.defaultPath...)...)
+					g.Expect(err).NotTo(HaveOccurred())
+					g.Expect(found).To(BeTrue())
+					g.Expect(value).To(Equal(tc.wantDefault))
+				}
+				if tc.invalidPath != nil {
+					invalid := bridgeObject(tc.kind, version, namespace.Name, object.GetName()+"-invalid")
+					g.Expect(unstructured.SetNestedField(invalid.Object, tc.invalid, append([]string{"spec"}, tc.invalidPath...)...)).To(Succeed())
+					g.Expect(apierrors.IsInvalid(c.Create(testContext, invalid))).To(BeTrue(), "create bypassed validation")
+					g.Expect(unstructured.SetNestedField(object.Object, tc.invalid, append([]string{"spec"}, tc.invalidPath...)...)).To(Succeed())
+					g.Expect(apierrors.IsInvalid(c.Update(testContext, object))).To(BeTrue(), "update bypassed validation")
+				}
+				if tc.kind == "OCIManagedControlPlane" || tc.kind == "OCIManagedMachinePool" {
+					invalid := bridgeObject(tc.kind, version, namespace.Name, strings.Repeat("a", 32))
+					g.Expect(apierrors.IsInvalid(c.Create(testContext, invalid))).To(BeTrue(), "create bypassed the existing name limit")
+				}
+				if tc.kind == "OCICluster" || tc.kind == "OCIManagedCluster" {
+					g.Expect(c.Get(testContext, client.ObjectKeyFromObject(object), object)).To(Succeed())
+					g.Expect(unstructured.SetNestedField(object.Object, "us-ashburn-1", "spec", "region")).To(Succeed())
+					g.Expect(apierrors.IsInvalid(c.Update(testContext, object))).To(BeTrue(), "update bypassed region immutability")
+				}
+			})
+		}
+		if version != "v1beta3" {
+			t.Run(version+"/existing-optional-control-plane-version", func(t *testing.T) {
+				g := NewWithT(t)
+				object := bridgeObject("OCIManagedControlPlane", version, namespace.Name, "unset-"+version)
+				unstructured.RemoveNestedField(object.Object, "spec", "version")
+				g.Expect(c.Create(testContext, object)).To(Succeed())
+				object.SetLabels(map[string]string{"existing-client": "updated"})
+				g.Expect(c.Update(testContext, object)).To(Succeed())
+			})
+		}
+	}
+}

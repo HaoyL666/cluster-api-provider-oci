@@ -3595,5 +3595,5 @@ spec:
             - template
             type: object
         type: object
-    served: false
+    served: true
     storage: false

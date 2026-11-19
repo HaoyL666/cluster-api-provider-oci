@@ -304,7 +304,6 @@ type AddonError struct {
 
 // OCIManagedControlPlane is the Schema for the ocimanagedcontrolplane API.
 // +kubebuilder:validation:XValidation:rule="has(self.spec) && has(self.spec.version) && self.spec.version.matches('^v(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)(-((0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)([.](0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*))*))?([+][0-9a-zA-Z-]+([.][0-9a-zA-Z-]+)*)?$')",message="spec.version must be a v-prefixed semantic version"
-// +kubebuilder:unservedversion
 type OCIManagedControlPlane struct {
 	metav1.TypeMeta   `json:",inline"`
 	metav1.ObjectMeta `json:"metadata,omitempty"`

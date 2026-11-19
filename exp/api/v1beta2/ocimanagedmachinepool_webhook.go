@@ -35,15 +35,13 @@ import (
 
 var logger = ctrl.Log.WithName("ocimachinepool-resource")
 
+// +k8s:conversion-gen=false
 type OCIManagedMachinePoolWebhook struct{}
 
 var (
 	_ webhook.CustomDefaulter = &OCIManagedMachinePoolWebhook{}
 	_ webhook.CustomValidator = &OCIManagedMachinePoolWebhook{}
 )
-
-// +kubebuilder:webhook:verbs=create;update,path=/validate-infrastructure-cluster-x-k8s-io-v1beta2-ocimanagedmachinepool,mutating=false,failurePolicy=fail,matchPolicy=Equivalent,groups=infrastructure.cluster.x-k8s.io,resources=ocimanagedmachinepools,versions=v1beta2,name=validation.ocimanagedmachinepool.infrastructure.cluster.x-k8s.io,sideEffects=None,admissionReviewVersions=v1beta1
-// +kubebuilder:webhook:verbs=create;update,path=/mutate-infrastructure-cluster-x-k8s-io-v1beta2-ocimanagedmachinepool,mutating=true,failurePolicy=fail,matchPolicy=Equivalent,groups=infrastructure.cluster.x-k8s.io,resources=ocimanagedmachinepools,versions=v1beta2,name=default.ocimanagedmachinepool.infrastructure.cluster.x-k8s.io,sideEffects=None,admissionReviewVersions=v1beta1
 
 func (m *OCIManagedMachinePool) SetupWebhookWithManager(mgr ctrl.Manager) error {
 	w := new(OCIManagedMachinePoolWebhook)
