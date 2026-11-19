@@ -126,7 +126,23 @@ func Convert_v1beta2_LoadBalancer_To_v1beta1_LoadBalancer(in *v1beta2.LoadBalanc
 }
 
 func Convert_v1beta2_OCIManagedControlPlaneStatus_To_v1beta1_OCIManagedControlPlaneStatus(in *v1beta2.OCIManagedControlPlaneStatus, out *OCIManagedControlPlaneStatus, s conversion.Scope) error {
-	return autoConvert_v1beta2_OCIManagedControlPlaneStatus_To_v1beta1_OCIManagedControlPlaneStatus(in, out, s)
+	if err := autoConvert_v1beta2_OCIManagedControlPlaneStatus_To_v1beta1_OCIManagedControlPlaneStatus(in, out, s); err != nil {
+		return err
+	}
+	if in.AddonStatus != nil {
+		if out.V1Beta2 == nil {
+			out.V1Beta2 = &OCIManagedControlPlaneV1Beta2Status{}
+		}
+		out.V1Beta2.AddonStatus = make(map[string]AddonStatus, len(in.AddonStatus))
+		for name, observed := range in.AddonStatus {
+			converted := AddonStatus{}
+			if err := Convert_v1beta2_AddonStatus_To_v1beta1_AddonStatus(&observed, &converted, s); err != nil {
+				return err
+			}
+			out.V1Beta2.AddonStatus[name] = converted
+		}
+	}
+	return nil
 }
 
 func Convert_v1beta2_OCIManagedControlPlaneSpec_To_v1beta1_OCIManagedControlPlaneSpec(in *v1beta2.OCIManagedControlPlaneSpec, out *OCIManagedControlPlaneSpec, s conversion.Scope) error {
@@ -146,4 +162,27 @@ func Convert_v1beta2_OCIManagedClusterSpec_To_v1beta1_OCIManagedClusterSpec(in *
 // Convert_v1beta2_ClusterOptions_To_v1beta1_ClusterOptions converts v1beta2 ClusterOptions to v1beta1 ClusterOptions
 func Convert_v1beta2_ClusterOptions_To_v1beta1_ClusterOptions(in *v1beta2.ClusterOptions, out *ClusterOptions, s conversion.Scope) error {
 	return autoConvert_v1beta2_ClusterOptions_To_v1beta1_ClusterOptions(in, out, s)
+}
+
+func Convert_v1beta1_OCIManagedControlPlaneStatus_To_v1beta2_OCIManagedControlPlaneStatus(in *OCIManagedControlPlaneStatus, out *v1beta2.OCIManagedControlPlaneStatus, s conversion.Scope) error {
+	if err := autoConvert_v1beta1_OCIManagedControlPlaneStatus_To_v1beta2_OCIManagedControlPlaneStatus(in, out, s); err != nil {
+		return err
+	}
+	out.AddonStatus = nil
+	if in.V1Beta2 != nil && in.V1Beta2.AddonStatus != nil {
+		out.AddonStatus = make(map[string]v1beta2.AddonStatus, len(in.V1Beta2.AddonStatus))
+		for name, observed := range in.V1Beta2.AddonStatus {
+			converted := v1beta2.AddonStatus{}
+			if err := Convert_v1beta1_AddonStatus_To_v1beta2_AddonStatus(&observed, &converted, s); err != nil {
+				return err
+			}
+			out.AddonStatus[name] = converted
+		}
+	}
+	return nil
+}
+
+// Addon observations are mapped at the enclosing status level.
+func Convert_v1beta1_OCIManagedControlPlaneV1Beta2Status_To_v1beta2_OCIManagedControlPlaneV1Beta2Status(in *OCIManagedControlPlaneV1Beta2Status, out *v1beta2.OCIManagedControlPlaneV1Beta2Status, s conversion.Scope) error {
+	return autoConvert_v1beta1_OCIManagedControlPlaneV1Beta2Status_To_v1beta2_OCIManagedControlPlaneV1Beta2Status(in, out, s)
 }
