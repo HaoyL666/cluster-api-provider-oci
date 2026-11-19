@@ -149,8 +149,15 @@ func TestOCIManagedClusterControlPlaneLifecycle(t *testing.T) {
 
 	_, createsBefore, _, _, _ := fakeOCI.oke.counts()
 	tokensBefore := fakeOCI.base.count()
-	g.Consistently(fakeOCI.base.count).WithTimeout(300 * time.Millisecond).WithPolling(50 * time.Millisecond).
-		Should(Equal(tokensBefore))
+	// Ready can become visible before the resulting watch events have drained.
+	// Require reconciliation to settle before testing the unpause event.
+	g.Eventually(func() bool {
+		current := fakeOCI.base.count()
+		unchanged := current == tokensBefore
+		tokensBefore = current
+		return unchanged
+	}).WithTimeout(5 * time.Second).WithPolling(50 * time.Millisecond).
+		MustPassRepeatedly(7).Should(BeTrue())
 	storedCluster = &clusterv1.Cluster{}
 	g.Expect(testEnvironment.GetAPIReader().Get(testContext, client.ObjectKeyFromObject(cluster), storedCluster)).To(Succeed())
 	storedCluster.Spec.Paused = common.Bool(true)

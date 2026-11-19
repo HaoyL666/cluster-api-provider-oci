@@ -39,7 +39,7 @@ import (
 
 func TestV1Beta3ServedWithV1Beta2Storage(t *testing.T) {
 	g := NewWithT(t)
-	// Serving v3 does not switch storage, identity, controllers, or contract labels.
+	// The native controller API retains v2 storage, identity, and contract labels.
 	g.Expect(testEnvironment.GetScheme().IsVersionRegistered(next.GroupVersion)).To(BeTrue())
 	extensions, err := apiextensionsclient.NewForConfig(testEnvironment.Config)
 	g.Expect(err).NotTo(HaveOccurred())

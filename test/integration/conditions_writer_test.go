@@ -24,10 +24,10 @@ import (
 	"time"
 
 	. "github.com/onsi/gomega"
-	infrav1 "github.com/oracle/cluster-api-provider-oci/api/v1beta2"
+	infrav1 "github.com/oracle/cluster-api-provider-oci/api/v1beta3"
 	cloudutil "github.com/oracle/cluster-api-provider-oci/cloud/util"
 	"github.com/oracle/cluster-api-provider-oci/controllers"
-	expinfrav1 "github.com/oracle/cluster-api-provider-oci/exp/api/v1beta2"
+	expinfrav1 "github.com/oracle/cluster-api-provider-oci/exp/api/v1beta3"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -35,20 +35,23 @@ import (
 	"k8s.io/client-go/tools/record"
 	"k8s.io/klog/v2/klogr"
 	"k8s.io/utils/ptr"
-	clusterv1beta1 "sigs.k8s.io/cluster-api/api/core/v1beta1"
 	clusterv1 "sigs.k8s.io/cluster-api/api/core/v1beta2"
-	legacy "sigs.k8s.io/cluster-api/util/deprecated/v1beta1/conditions"
-	standard "sigs.k8s.io/cluster-api/util/deprecated/v1beta1/conditions/v1beta2"
-	v1beta1patch "sigs.k8s.io/cluster-api/util/deprecated/v1beta1/patch"
+	standard "sigs.k8s.io/cluster-api/util/conditions"
+	legacy "sigs.k8s.io/cluster-api/util/conditions/deprecated/v1beta1"
+	bridgeconditions "sigs.k8s.io/cluster-api/util/deprecated/v1beta1/conditions/v1beta2"
+	"sigs.k8s.io/cluster-api/util/patch"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-func expectModernHealth(g Gomega, object interface {
-	client.Object
-	standard.Setter
-}, conditionType string, status metav1.ConditionStatus) {
-	condition := standard.Get(object, conditionType)
+func expectModernHealth(g Gomega, object client.Object, conditionType string, status metav1.ConditionStatus) {
+	var condition *metav1.Condition
+	switch from := object.(type) {
+	case standard.Getter:
+		condition = standard.Get(from, conditionType)
+	case bridgeconditions.Getter:
+		condition = bridgeconditions.Get(from, conditionType)
+	}
 	g.Expect(condition).NotTo(BeNil())
 	g.Expect(condition.Status).To(Equal(status), "condition: %#v", condition)
 	g.Expect(condition.Reason).NotTo(BeEmpty())
@@ -68,7 +71,7 @@ func TestConditionPatchPreservesConcurrentState(t *testing.T) {
 	g.Expect(c.Create(testContext, object)).To(Succeed())
 	t.Cleanup(func() { deleteAndIgnoreNotFound(t, object) })
 	g.Expect(c.Get(testContext, client.ObjectKeyFromObject(object), object)).To(Succeed())
-	helper, err := v1beta1patch.NewHelper(object, c)
+	helper, err := patch.NewHelper(object, c)
 	g.Expect(err).NotTo(HaveOccurred())
 	concurrent := object.DeepCopy()
 	beforeSpec := concurrent.DeepCopy()
@@ -77,7 +80,7 @@ func TestConditionPatchPreservesConcurrentState(t *testing.T) {
 	g.Expect(c.Get(testContext, client.ObjectKeyFromObject(object), concurrent)).To(Succeed())
 	beforeStatus := concurrent.DeepCopy()
 	concurrent.Status.Ready = true
-	legacy.MarkFalse(concurrent, "OtherLegacyCondition", "External", clusterv1beta1.ConditionSeverityWarning, "other writer")
+	legacy.MarkFalse(concurrent, "OtherLegacyCondition", "External", clusterv1.ConditionSeverityWarning, "other writer")
 	standard.Set(concurrent, metav1.Condition{
 		Type:   "OtherControllerReady",
 		Status: metav1.ConditionFalse,
@@ -97,9 +100,9 @@ func TestConditionPatchPreservesConcurrentState(t *testing.T) {
 	})
 	componentConditions := []string{string(infrav1.InstanceReadyCondition)}
 	g.Expect(standard.SetSummaryCondition(object, object, "Ready", standard.ForConditionTypes(componentConditions))).To(Succeed())
-	g.Expect(helper.Patch(testContext, object, v1beta1patch.WithOwnedConditions{
-		Conditions: []clusterv1beta1.ConditionType{clusterv1beta1.ReadyCondition, clusterv1beta1.ConditionType("InstanceReady")},
-	}, v1beta1patch.WithOwnedV1Beta2Conditions{
+	g.Expect(helper.Patch(testContext, object, patch.WithOwnedV1Beta1Conditions{
+		Conditions: []clusterv1.ConditionType{clusterv1.ReadyV1Beta1Condition, clusterv1.ConditionType("InstanceReady")},
+	}, patch.WithOwnedConditions{
 		Conditions: []string{"Ready", "Deleting", "InstanceReady"},
 	})).To(Succeed())
 	g.Eventually(func(g Gomega) {
@@ -258,7 +261,7 @@ func TestExternallyManagedClustersDoNotPublishConditions(t *testing.T) {
 	g.Consistently(func(g Gomega) {
 		stored := &infrav1.OCICluster{}
 		g.Expect(c.Get(testContext, client.ObjectKeyFromObject(object), stored)).To(Succeed())
-		g.Expect(stored.Status.V1Beta2).To(BeNil())
+		g.Expect(stored.Status.Conditions).To(BeNil())
 		g.Expect(stored.Finalizers).To(BeEmpty())
 	}).WithTimeout(300 * time.Millisecond).WithPolling(50 * time.Millisecond).Should(Succeed())
 }
@@ -300,8 +303,8 @@ func TestMissingMachinePrerequisitesDoNotPublishConditions(t *testing.T) {
 		for _, object := range objects {
 			stored := &infrav1.OCIMachine{}
 			g.Expect(c.Get(testContext, client.ObjectKeyFromObject(object), stored)).To(Succeed())
-			g.Expect(stored.Status.V1Beta2).To(BeNil())
-			g.Expect(stored.Status.Conditions).To(BeEmpty())
+			g.Expect(stored.Status.Conditions).To(BeNil())
+			g.Expect(stored.GetV1Beta1Conditions()).To(BeEmpty())
 			g.Expect(stored.Finalizers).To(BeEmpty())
 		}
 	}).WithTimeout(time.Second).WithPolling(50 * time.Millisecond).Should(Succeed())

@@ -36,7 +36,7 @@ func TestOCIMachinePoolShapeConfigValidation(t *testing.T) {
 	g.Expect(testEnvironment.Create(testContext, namespace)).To(Succeed())
 	t.Cleanup(func() { deleteAndIgnoreNotFound(t, namespace) })
 
-	for _, version := range []string{"v1beta1", "v1beta2"} {
+	for _, version := range []string{"v1beta1", "v1beta2", "v1beta3"} {
 		t.Run(version, func(t *testing.T) {
 			newPool := func() *unstructured.Unstructured {
 				pool := &unstructured.Unstructured{Object: map[string]interface{}{

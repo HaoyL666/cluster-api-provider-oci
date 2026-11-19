@@ -28,13 +28,13 @@ import (
 	"k8s.io/client-go/tools/record"
 
 	"github.com/go-logr/logr"
-	infrastructurev1beta2 "github.com/oracle/cluster-api-provider-oci/api/v1beta2"
+	infrastructurev1beta3 "github.com/oracle/cluster-api-provider-oci/api/v1beta3"
 	"github.com/oracle/cluster-api-provider-oci/cloud/hash"
 	"github.com/oracle/cluster-api-provider-oci/cloud/ociutil"
 	"github.com/oracle/cluster-api-provider-oci/cloud/ociutil/ptr"
 	"github.com/oracle/cluster-api-provider-oci/cloud/services/computemanagement"
-	expinfra1 "github.com/oracle/cluster-api-provider-oci/exp/api/v1beta2"
-	infrav2exp "github.com/oracle/cluster-api-provider-oci/exp/api/v1beta2"
+	expinfra1 "github.com/oracle/cluster-api-provider-oci/exp/api/v1beta3"
+	infrav3exp "github.com/oracle/cluster-api-provider-oci/exp/api/v1beta3"
 	"github.com/oracle/oci-go-sdk/v65/common"
 	"github.com/oracle/oci-go-sdk/v65/core"
 	"github.com/pkg/errors"
@@ -42,12 +42,11 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/klog/v2/klogr"
 	"k8s.io/utils/pointer"
-	clusterv1beta1 "sigs.k8s.io/cluster-api/api/core/v1beta1"
 	clusterv1 "sigs.k8s.io/cluster-api/api/core/v1beta2"
 	"sigs.k8s.io/cluster-api/util/annotations"
-	v1beta1conditions "sigs.k8s.io/cluster-api/util/deprecated/v1beta1/conditions"
-	v1beta2conditions "sigs.k8s.io/cluster-api/util/deprecated/v1beta1/conditions/v1beta2"
-	v1beta1patch "sigs.k8s.io/cluster-api/util/deprecated/v1beta1/patch"
+	"sigs.k8s.io/cluster-api/util/conditions"
+	v1beta1conditions "sigs.k8s.io/cluster-api/util/conditions/deprecated/v1beta1"
+	"sigs.k8s.io/cluster-api/util/patch"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -73,7 +72,7 @@ type MachinePoolScopeParams struct {
 type MachinePoolScope struct {
 	*logr.Logger
 	Client                  client.Client
-	patchHelper             *v1beta1patch.Helper
+	patchHelper             *patch.Helper
 	Cluster                 *clusterv1.Cluster
 	MachinePool             *clusterv1.MachinePool
 	ComputeManagementClient computemanagement.Client
@@ -95,7 +94,7 @@ func NewMachinePoolScope(params MachinePoolScopeParams) (*MachinePoolScope, erro
 		log := klogr.New()
 		params.Logger = &log
 	}
-	helper, err := v1beta1patch.NewHelper(params.OCIMachinePool, params.Client)
+	helper, err := patch.NewHelper(params.OCIMachinePool, params.Client)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to init patch helper")
 	}
@@ -143,10 +142,10 @@ func (m *MachinePoolScope) setBootstrapDataHashAnnotation(h string) {
 
 // PatchObject persists the cluster configuration and status.
 func (m *MachinePoolScope) PatchObject(ctx context.Context) error {
-	return m.patchHelper.Patch(ctx, m.OCIMachinePool, v1beta1patch.WithOwnedConditions{
-		Conditions: []clusterv1beta1.ConditionType{clusterv1beta1.ReadyCondition, infrav2exp.LaunchTemplateReadyCondition, infrav2exp.InstancePoolReadyCondition},
-	}, v1beta1patch.WithOwnedV1Beta2Conditions{
-		Conditions: []string{clusterv1.ReadyCondition, clusterv1.DeletingCondition, string(infrav2exp.LaunchTemplateReadyCondition), string(infrav2exp.InstancePoolReadyCondition), infrav2exp.MachinePoolMachinesReadyCondition},
+	return m.patchHelper.Patch(ctx, m.OCIMachinePool, patch.WithOwnedV1Beta1Conditions{
+		Conditions: []clusterv1.ConditionType{clusterv1.ReadyV1Beta1Condition, infrav3exp.LaunchTemplateReadyCondition, infrav3exp.InstancePoolReadyCondition},
+	}, patch.WithOwnedConditions{
+		Conditions: []string{clusterv1.ReadyCondition, clusterv1.DeletingCondition, string(infrav3exp.LaunchTemplateReadyCondition), string(infrav3exp.InstancePoolReadyCondition), infrav3exp.MachinePoolMachinesReadyCondition},
 	})
 }
 
@@ -157,7 +156,7 @@ func (m *MachinePoolScope) Close(ctx context.Context) error {
 
 // HasFailed returns true when the OCIMachinePool's Failure reason or Failure message is populated.
 func (m *MachinePoolScope) HasFailed() bool {
-	return m.OCIMachinePool.Status.FailureReason != nil || m.OCIMachinePool.Status.FailureMessage != nil
+	return m.OCIMachinePool.Status.Deprecated != nil && m.OCIMachinePool.Status.Deprecated.V1Beta1 != nil && (m.OCIMachinePool.Status.Deprecated.V1Beta1.FailureReason != nil || m.OCIMachinePool.Status.Deprecated.V1Beta1.FailureMessage != nil)
 }
 
 // GetInstanceConfigurationId returns the MachinePoolScope instance configuration id.
@@ -172,12 +171,12 @@ func (m *MachinePoolScope) SetInstanceConfigurationIdStatus(id string) {
 
 // SetFailureMessage sets the OCIMachine status error message.
 func (m *MachinePoolScope) SetFailureMessage(v error) {
-	m.OCIMachinePool.Status.FailureMessage = pointer.StringPtr(v.Error())
+	m.deprecatedStatus().FailureMessage = pointer.StringPtr(v.Error())
 }
 
 // SetFailureReason sets the OCIMachine status error reason.
 func (m *MachinePoolScope) SetFailureReason(v string) {
-	m.OCIMachinePool.Status.FailureReason = &v
+	m.deprecatedStatus().FailureReason = &v
 }
 
 // SetReady sets the OCIMachine Ready Status.
@@ -205,7 +204,7 @@ func (m *MachinePoolScope) SyncReplicasFromInstancePool(ctx context.Context, ins
 		return nil
 	}
 
-	helper, err := v1beta1patch.NewHelper(m.MachinePool, m.Client)
+	helper, err := patch.NewHelper(m.MachinePool, m.Client)
 	if err != nil {
 		return errors.Wrap(err, "failed to init machinepool patch helper")
 	}
@@ -222,7 +221,7 @@ func (m *MachinePoolScope) SyncReplicasFromInstancePool(ctx context.Context, ins
 // GetWorkerMachineSubnet returns the WorkerRole core.Subnet id for the cluster
 func (m *MachinePoolScope) GetWorkerMachineSubnet() *string {
 	for _, subnet := range ptr.ToSubnetSlice(m.OCIClusterAccesor.GetNetworkSpec().Vcn.Subnets) {
-		if subnet.Role == infrastructurev1beta2.WorkerRole {
+		if subnet.Role == infrastructurev1beta3.WorkerRole {
 			return subnet.ID
 		}
 	}
@@ -263,12 +262,12 @@ func (m *MachinePoolScope) ListMachinePoolInstances(ctx context.Context) ([]core
 }
 
 // SetListandSetMachinePoolInstances retrieves a machine pools instances and sets them in the ProviderIDList
-func (m *MachinePoolScope) SetListandSetMachinePoolInstances(ctx context.Context) ([]infrav2exp.OCIMachinePoolMachine, error) {
+func (m *MachinePoolScope) SetListandSetMachinePoolInstances(ctx context.Context) ([]infrav3exp.OCIMachinePoolMachine, error) {
 	poolInstanceSummaries, err := m.ListMachinePoolInstances(ctx)
 	if err != nil {
 		return nil, err
 	}
-	machines := make([]infrav2exp.OCIMachinePoolMachine, 0)
+	machines := make([]infrav3exp.OCIMachinePoolMachine, 0)
 
 	for _, instance := range poolInstanceSummaries {
 		// deleted nodes should not be considered
@@ -279,17 +278,17 @@ func (m *MachinePoolScope) SetListandSetMachinePoolInstances(ctx context.Context
 		if strings.EqualFold(*instance.State, "RUNNING") {
 			ready = true
 		}
-		machines = append(machines, infrav2exp.OCIMachinePoolMachine{
+		machines = append(machines, infrav3exp.OCIMachinePoolMachine{
 			ObjectMeta: metav1.ObjectMeta{
 				Name: *instance.DisplayName,
 			},
-			Spec: infrav2exp.OCIMachinePoolMachineSpec{
+			Spec: infrav3exp.OCIMachinePoolMachineSpec{
 				OCID:         instance.Id,
 				ProviderID:   common.String(m.OCIClusterAccesor.GetProviderID(*instance.Id)),
 				InstanceName: instance.DisplayName,
-				MachineType:  infrav2exp.SelfManaged,
+				MachineType:  infrav3exp.SelfManaged,
 			},
-			Status: infrav2exp.OCIMachinePoolMachineStatus{
+			Status: infrav3exp.OCIMachinePoolMachineStatus{
 				Ready: ready,
 			},
 		})
@@ -319,7 +318,7 @@ func (m *MachinePoolScope) GetBootstrapData() (string, error) {
 // GetWorkerMachineNSG returns the worker role core.NetworkSecurityGroup id for the cluster
 func (m *MachinePoolScope) GetWorkerMachineNSG() *string {
 	for _, nsg := range ptr.ToNSGSlice(m.OCIClusterAccesor.GetNetworkSpec().Vcn.NetworkSecurityGroup.List) {
-		if nsg.Role == infrastructurev1beta2.WorkerRole {
+		if nsg.Role == infrastructurev1beta3.WorkerRole {
 			return nsg.ID
 		}
 	}
@@ -703,11 +702,11 @@ func (m *MachinePoolScope) createInstanceConfiguration(
 
 	resp, err := m.ComputeManagementClient.CreateInstanceConfiguration(ctx, req)
 	if err != nil {
-		v1beta1conditions.MarkFalse(m.OCIMachinePool, infrav2exp.LaunchTemplateReadyCondition, infrav2exp.LaunchTemplateCreateFailedReason, clusterv1beta1.ConditionSeverityError, "%s", err.Error())
-		v1beta2conditions.Set(m.OCIMachinePool, metav1.Condition{
-			Type:    string(infrav2exp.LaunchTemplateReadyCondition),
+		v1beta1conditions.MarkFalse(m.OCIMachinePool, infrav3exp.LaunchTemplateReadyCondition, infrav3exp.LaunchTemplateCreateFailedReason, clusterv1.ConditionSeverityError, "%s", err.Error())
+		conditions.Set(m.OCIMachinePool, metav1.Condition{
+			Type:    string(infrav3exp.LaunchTemplateReadyCondition),
 			Status:  metav1.ConditionFalse,
-			Reason:  infrav2exp.LaunchTemplateCreateFailedReason,
+			Reason:  infrav3exp.LaunchTemplateCreateFailedReason,
 			Message: fmt.Sprintf("%s", err.Error()),
 		})
 		m.Info("failed to create instance configuration")
@@ -719,7 +718,7 @@ func (m *MachinePoolScope) createInstanceConfiguration(
 	return nil
 }
 
-func (m *MachinePoolScope) getLaunchInstanceDetails(instanceConfigurationSpec infrav2exp.InstanceConfiguration, freeFormTags map[string]string, definedTags map[string]map[string]interface{}) (*core.InstanceConfigurationLaunchInstanceDetails, error) {
+func (m *MachinePoolScope) getLaunchInstanceDetails(instanceConfigurationSpec infrav3exp.InstanceConfiguration, freeFormTags map[string]string, definedTags map[string]map[string]interface{}) (*core.InstanceConfigurationLaunchInstanceDetails, error) {
 	metadata := copyStringMap(instanceConfigurationSpec.Metadata)
 	cloudInitData, err := m.GetBootstrapData()
 	if err != nil {
@@ -760,11 +759,11 @@ func (m *MachinePoolScope) getLaunchInstanceDetails(instanceConfigurationSpec in
 
 	shapeConfig, err := m.buildInstanceConfigurationShapeConfig()
 	if err != nil {
-		v1beta1conditions.MarkFalse(m.OCIMachinePool, infrav2exp.LaunchTemplateReadyCondition, infrav2exp.LaunchTemplateCreateFailedReason, clusterv1beta1.ConditionSeverityError, "%s", err.Error())
-		v1beta2conditions.Set(m.OCIMachinePool, metav1.Condition{
-			Type:    string(infrav2exp.LaunchTemplateReadyCondition),
+		v1beta1conditions.MarkFalse(m.OCIMachinePool, infrav3exp.LaunchTemplateReadyCondition, infrav3exp.LaunchTemplateCreateFailedReason, clusterv1.ConditionSeverityError, "%s", err.Error())
+		conditions.Set(m.OCIMachinePool, metav1.Condition{
+			Type:    string(infrav3exp.LaunchTemplateReadyCondition),
 			Status:  metav1.ConditionFalse,
-			Reason:  infrav2exp.LaunchTemplateCreateFailedReason,
+			Reason:  infrav3exp.LaunchTemplateCreateFailedReason,
 			Message: fmt.Sprintf("%s", err.Error()),
 		})
 		m.Info("failed to create instance configuration due to shape config")
@@ -1112,7 +1111,7 @@ func (m *MachinePoolScope) getPlatformConfig() core.PlatformConfig {
 	platformConfig := m.OCIMachinePool.Spec.InstanceConfiguration.PlatformConfig
 	if platformConfig != nil {
 		switch platformConfig.PlatformConfigType {
-		case infrastructurev1beta2.PlatformConfigTypeAmdRomeBmGpu:
+		case infrastructurev1beta3.PlatformConfigTypeAmdRomeBmGpu:
 			numaNodesPerSocket, _ := core.GetMappingAmdRomeBmGpuPlatformConfigNumaNodesPerSocketEnum(string(platformConfig.AmdRomeBmGpuPlatformConfig.NumaNodesPerSocket))
 			return core.AmdRomeBmGpuPlatformConfig{
 				IsSecureBootEnabled:                      platformConfig.AmdRomeBmGpuPlatformConfig.IsSecureBootEnabled,
@@ -1125,7 +1124,7 @@ func (m *MachinePoolScope) getPlatformConfig() core.PlatformConfig {
 				IsInputOutputMemoryManagementUnitEnabled: platformConfig.AmdRomeBmGpuPlatformConfig.IsInputOutputMemoryManagementUnitEnabled,
 				NumaNodesPerSocket:                       numaNodesPerSocket,
 			}
-		case infrastructurev1beta2.PlatformConfigTypeAmdRomeBm:
+		case infrastructurev1beta3.PlatformConfigTypeAmdRomeBm:
 			numaNodesPerSocket, _ := core.GetMappingAmdRomeBmPlatformConfigNumaNodesPerSocketEnum(string(platformConfig.AmdRomeBmPlatformConfig.NumaNodesPerSocket))
 			return core.AmdRomeBmPlatformConfig{
 				IsSecureBootEnabled:                      platformConfig.AmdRomeBmPlatformConfig.IsSecureBootEnabled,
@@ -1139,7 +1138,7 @@ func (m *MachinePoolScope) getPlatformConfig() core.PlatformConfig {
 				PercentageOfCoresEnabled:                 platformConfig.AmdRomeBmPlatformConfig.PercentageOfCoresEnabled,
 				NumaNodesPerSocket:                       numaNodesPerSocket,
 			}
-		case infrastructurev1beta2.PlatformConfigTypeIntelIcelakeBm:
+		case infrastructurev1beta3.PlatformConfigTypeIntelIcelakeBm:
 			numaNodesPerSocket, _ := core.GetMappingIntelIcelakeBmPlatformConfigNumaNodesPerSocketEnum(string(platformConfig.IntelIcelakeBmPlatformConfig.NumaNodesPerSocket))
 			return core.IntelIcelakeBmPlatformConfig{
 				IsSecureBootEnabled:                      platformConfig.IntelIcelakeBmPlatformConfig.IsSecureBootEnabled,
@@ -1151,28 +1150,28 @@ func (m *MachinePoolScope) getPlatformConfig() core.PlatformConfig {
 				IsInputOutputMemoryManagementUnitEnabled: platformConfig.IntelIcelakeBmPlatformConfig.IsInputOutputMemoryManagementUnitEnabled,
 				NumaNodesPerSocket:                       numaNodesPerSocket,
 			}
-		case infrastructurev1beta2.PlatformConfigTypeAmdvm:
+		case infrastructurev1beta3.PlatformConfigTypeAmdvm:
 			return core.AmdVmPlatformConfig{
 				IsSecureBootEnabled:            platformConfig.AmdVmPlatformConfig.IsSecureBootEnabled,
 				IsTrustedPlatformModuleEnabled: platformConfig.AmdVmPlatformConfig.IsTrustedPlatformModuleEnabled,
 				IsMeasuredBootEnabled:          platformConfig.AmdVmPlatformConfig.IsMeasuredBootEnabled,
 				IsMemoryEncryptionEnabled:      platformConfig.AmdVmPlatformConfig.IsMemoryEncryptionEnabled,
 			}
-		case infrastructurev1beta2.PlatformConfigTypeIntelVm:
+		case infrastructurev1beta3.PlatformConfigTypeIntelVm:
 			return core.IntelVmPlatformConfig{
 				IsSecureBootEnabled:            platformConfig.IntelVmPlatformConfig.IsSecureBootEnabled,
 				IsTrustedPlatformModuleEnabled: platformConfig.IntelVmPlatformConfig.IsTrustedPlatformModuleEnabled,
 				IsMeasuredBootEnabled:          platformConfig.IntelVmPlatformConfig.IsMeasuredBootEnabled,
 				IsMemoryEncryptionEnabled:      platformConfig.IntelVmPlatformConfig.IsMemoryEncryptionEnabled,
 			}
-		case infrastructurev1beta2.PlatformConfigTypeIntelSkylakeBm:
+		case infrastructurev1beta3.PlatformConfigTypeIntelSkylakeBm:
 			return core.IntelSkylakeBmPlatformConfig{
 				IsSecureBootEnabled:            platformConfig.IntelSkylakeBmPlatformConfig.IsSecureBootEnabled,
 				IsTrustedPlatformModuleEnabled: platformConfig.IntelSkylakeBmPlatformConfig.IsTrustedPlatformModuleEnabled,
 				IsMeasuredBootEnabled:          platformConfig.IntelSkylakeBmPlatformConfig.IsMeasuredBootEnabled,
 				IsMemoryEncryptionEnabled:      platformConfig.IntelSkylakeBmPlatformConfig.IsMemoryEncryptionEnabled,
 			}
-		case infrastructurev1beta2.PlatformConfigTypeAmdMilanBm:
+		case infrastructurev1beta3.PlatformConfigTypeAmdMilanBm:
 			numaNodesPerSocket, _ := core.GetMappingAmdMilanBmPlatformConfigNumaNodesPerSocketEnum(string(platformConfig.AmdMilanBmPlatformConfig.NumaNodesPerSocket))
 			return core.AmdMilanBmPlatformConfig{
 				IsSecureBootEnabled:                      platformConfig.AmdMilanBmPlatformConfig.IsSecureBootEnabled,
@@ -1207,7 +1206,7 @@ func (m *MachinePoolScope) getWorkerMachineNSGs() []string {
 	} else {
 		nsgs := make([]string, 0)
 		for _, nsg := range ptr.ToNSGSlice(m.OCIClusterAccesor.GetNetworkSpec().Vcn.NetworkSecurityGroup.List) {
-			if nsg.Role == infrastructurev1beta2.WorkerRole {
+			if nsg.Role == infrastructurev1beta3.WorkerRole {
 				nsgs = append(nsgs, ptr.ToString(nsg.ID))
 			}
 		}
@@ -1314,7 +1313,7 @@ func (m *MachinePoolScope) getInstanceConfigurationsFromDisplayNameSortedTimeCre
 	return ids, nil
 }
 
-func (m *MachinePoolScope) getVnicDetails(instanceConfigurationSpec infrav2exp.InstanceConfiguration, freeFormTags map[string]string, definedTags map[string]map[string]interface{}) *core.InstanceConfigurationCreateVnicDetails {
+func (m *MachinePoolScope) getVnicDetails(instanceConfigurationSpec infrav3exp.InstanceConfiguration, freeFormTags map[string]string, definedTags map[string]map[string]interface{}) *core.InstanceConfigurationCreateVnicDetails {
 	subnetId := m.GetWorkerMachineSubnet()
 	nsgIDs := m.getWorkerMachineNSGs()
 	createVnicDetails := core.InstanceConfigurationCreateVnicDetails{
@@ -1351,4 +1350,15 @@ func copyStringMap(in map[string]string) map[string]string {
 		out[k] = v
 	}
 	return out
+}
+
+// deprecatedStatus initializes compatibility diagnostics only when they are written.
+func (m *MachinePoolScope) deprecatedStatus() *infrav3exp.OCIMachinePoolV1Beta1DeprecatedStatus {
+	if m.OCIMachinePool.Status.Deprecated == nil {
+		m.OCIMachinePool.Status.Deprecated = &infrav3exp.OCIMachinePoolDeprecatedStatus{}
+	}
+	if m.OCIMachinePool.Status.Deprecated.V1Beta1 == nil {
+		m.OCIMachinePool.Status.Deprecated.V1Beta1 = &infrav3exp.OCIMachinePoolV1Beta1DeprecatedStatus{}
+	}
+	return m.OCIMachinePool.Status.Deprecated.V1Beta1
 }

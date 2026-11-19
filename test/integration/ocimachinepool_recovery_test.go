@@ -27,6 +27,7 @@ import (
 	. "github.com/onsi/gomega"
 	infrastructurev1beta2 "github.com/oracle/cluster-api-provider-oci/api/v1beta2"
 	infrav2exp "github.com/oracle/cluster-api-provider-oci/exp/api/v1beta2"
+	infrav3exp "github.com/oracle/cluster-api-provider-oci/exp/api/v1beta3"
 	"github.com/oracle/oci-go-sdk/v65/common"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -69,7 +70,9 @@ func TestOCIMachinePoolRecoversFromCloudFailures(t *testing.T) {
 	g.Expect(testEnvironment.Create(testContext, machinePool)).To(Succeed())
 	storedV1Beta1MachinePool := &clusterv1beta1.MachinePool{}
 	g.Expect(testEnvironment.GetAPIReader().Get(testContext, client.ObjectKeyFromObject(machinePool), storedV1Beta1MachinePool)).To(Succeed())
-	g.Expect(storedV1Beta1MachinePool.Spec.Template.Spec.InfrastructureRef.APIVersion).To(Equal(infrav2exp.GroupVersion.String()))
+	// Without contract labels, the test conversion registry resolves references to
+	// the newest served provider version. Production contract labels are unchanged.
+	g.Expect(storedV1Beta1MachinePool.Spec.Template.Spec.InfrastructureRef.APIVersion).To(Equal(infrav3exp.GroupVersion.String()))
 	ociMachinePool := instanceInfrastructureMachinePool(machinePool, cluster.Name)
 	g.Expect(testEnvironment.Create(testContext, ociMachinePool)).To(Succeed())
 

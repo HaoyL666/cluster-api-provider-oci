@@ -27,11 +27,11 @@ import (
 	"time"
 
 	"github.com/go-logr/logr"
-	"github.com/oracle/cluster-api-provider-oci/api/v1beta2"
-	infrastructurev1beta2 "github.com/oracle/cluster-api-provider-oci/api/v1beta2"
+	identityv1beta2 "github.com/oracle/cluster-api-provider-oci/api/v1beta2"
+	infrastructurev1beta3 "github.com/oracle/cluster-api-provider-oci/api/v1beta3"
 	"github.com/oracle/cluster-api-provider-oci/cloud/config"
 	"github.com/oracle/cluster-api-provider-oci/cloud/scope"
-	infrav2exp "github.com/oracle/cluster-api-provider-oci/exp/api/v1beta2"
+	infrav3exp "github.com/oracle/cluster-api-provider-oci/exp/api/v1beta3"
 	"github.com/oracle/oci-go-sdk/v65/common"
 	"github.com/oracle/oci-go-sdk/v65/common/auth"
 	"github.com/pkg/errors"
@@ -43,9 +43,9 @@ import (
 	clusterv1 "sigs.k8s.io/cluster-api/api/core/v1beta2"
 	"sigs.k8s.io/cluster-api/util"
 	"sigs.k8s.io/cluster-api/util/annotations"
-	v1beta2conditions "sigs.k8s.io/cluster-api/util/deprecated/v1beta1/conditions/v1beta2"
-	v1beta1patch "sigs.k8s.io/cluster-api/util/deprecated/v1beta1/patch"
+	"sigs.k8s.io/cluster-api/util/conditions"
 	"sigs.k8s.io/cluster-api/util/labels/format"
+	"sigs.k8s.io/cluster-api/util/patch"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/log"
@@ -61,8 +61,8 @@ var (
 
 // GetClusterIdentityFromRef returns the OCIClusterIdentity referenced by the OCICluster.
 // nolint:nilnil
-func GetClusterIdentityFromRef(ctx context.Context, c client.Client, ociClusterNamespace string, ref *corev1.ObjectReference) (*infrastructurev1beta2.OCIClusterIdentity, error) {
-	identity := &infrastructurev1beta2.OCIClusterIdentity{}
+func GetClusterIdentityFromRef(ctx context.Context, c client.Client, ociClusterNamespace string, ref *corev1.ObjectReference) (*identityv1beta2.OCIClusterIdentity, error) {
+	identity := &identityv1beta2.OCIClusterIdentity{}
 	if ref != nil {
 		namespace := ref.Namespace
 		if namespace == "" {
@@ -78,7 +78,7 @@ func GetClusterIdentityFromRef(ctx context.Context, c client.Client, ociClusterN
 }
 
 // getOCIClientCertFromSecret returns the cert referenced by the OCICluster.
-func getOCIClientCertFromSecret(ctx context.Context, c client.Client, ociClusterNamespace string, overrides *infrastructurev1beta2.ClientOverrides) (*corev1.Secret, error) {
+func getOCIClientCertFromSecret(ctx context.Context, c client.Client, ociClusterNamespace string, overrides *infrastructurev1beta3.ClientOverrides) (*corev1.Secret, error) {
 	secret := &corev1.Secret{}
 	if overrides != nil && overrides.CertOverride != nil {
 		certSecretRef := overrides.CertOverride
@@ -95,7 +95,7 @@ func getOCIClientCertFromSecret(ctx context.Context, c client.Client, ociCluster
 	return nil, errors.New("OCI Client Cert not found")
 }
 
-func getOCIClientCertPool(ctx context.Context, c client.Client, namespace string, clientOverrides *infrastructurev1beta2.ClientOverrides) (*x509.CertPool, error) {
+func getOCIClientCertPool(ctx context.Context, c client.Client, namespace string, clientOverrides *infrastructurev1beta3.ClientOverrides) (*x509.CertPool, error) {
 	var pool *x509.CertPool = nil
 	if clientOverrides != nil && clientOverrides.CertOverride != nil {
 		cert, err := getOCIClientCertFromSecret(ctx, c, namespace, clientOverrides)
@@ -117,9 +117,9 @@ func getOCIClientCertPool(ctx context.Context, c client.Client, namespace string
 
 // GetOrBuildClientFromIdentity creates ClientProvider from OCIClusterIdentity object
 // nolint:nilaway
-func GetOrBuildClientFromIdentity(ctx context.Context, c client.Client, identity *infrastructurev1beta2.OCIClusterIdentity, defaultRegion string, clientOverrides *infrastructurev1beta2.ClientOverrides, namespace string) (*scope.ClientProvider, error) {
+func GetOrBuildClientFromIdentity(ctx context.Context, c client.Client, identity *identityv1beta2.OCIClusterIdentity, defaultRegion string, clientOverrides *infrastructurev1beta3.ClientOverrides, namespace string) (*scope.ClientProvider, error) {
 	logger := log.FromContext(ctx)
-	if !reflect.DeepEqual(identity.Spec, v1beta2.OCIClusterIdentitySpec{}) && identity.Spec.Type == infrastructurev1beta2.UserPrincipal {
+	if !reflect.DeepEqual(identity.Spec, identityv1beta2.OCIClusterIdentitySpec{}) && identity.Spec.Type == identityv1beta2.UserPrincipal {
 		secretRef := identity.Spec.PrincipalSecret
 		key := types.NamespacedName{
 			Namespace: secretRef.Namespace,
@@ -163,7 +163,7 @@ func GetOrBuildClientFromIdentity(ctx context.Context, c client.Client, identity
 			return nil, err
 		}
 		return clientProvider, nil
-	} else if identity.Spec.Type == infrastructurev1beta2.InstancePrincipal {
+	} else if identity.Spec.Type == identityv1beta2.InstancePrincipal {
 		provider, err := auth.InstancePrincipalConfigurationProvider()
 		if err != nil {
 			return nil, err
@@ -181,7 +181,7 @@ func GetOrBuildClientFromIdentity(ctx context.Context, c client.Client, identity
 			return nil, err
 		}
 		return clientProvider, nil
-	} else if identity.Spec.Type == infrastructurev1beta2.WorkloadPrincipal {
+	} else if identity.Spec.Type == identityv1beta2.WorkloadPrincipal {
 		_, containsVersion := os.LookupEnv(auth.ResourcePrincipalVersionEnvVar)
 		if !containsVersion {
 			os.Setenv(auth.ResourcePrincipalVersionEnvVar, auth.ResourcePrincipalVersion2_2)
@@ -222,13 +222,13 @@ func GetOrBuildClientFromIdentity(ctx context.Context, c client.Client, identity
 }
 
 // IsClusterNamespaceAllowed indicates if the cluster namespace is allowed.
-func IsClusterNamespaceAllowed(ctx context.Context, k8sClient client.Client, allowedNamespaces *infrastructurev1beta2.AllowedNamespaces, namespace string) bool {
+func IsClusterNamespaceAllowed(ctx context.Context, k8sClient client.Client, allowedNamespaces *identityv1beta2.AllowedNamespaces, namespace string) bool {
 	if allowedNamespaces == nil {
 		return false
 	}
 
 	// empty value matches with all namespaces
-	if reflect.DeepEqual(*allowedNamespaces, infrastructurev1beta2.AllowedNamespaces{}) {
+	if reflect.DeepEqual(*allowedNamespaces, identityv1beta2.AllowedNamespaces{}) {
 		return true
 	}
 
@@ -331,7 +331,7 @@ func CreateClientProviderFromClusterIdentity(ctx context.Context, client client.
 	}
 
 	if !IsClusterNamespaceAllowed(ctx, client, identity.Spec.AllowedNamespaces, namespace) {
-		clusterAccessor.MarkConditionFalse(infrastructurev1beta2.ClusterReadyCondition, infrastructurev1beta2.NamespaceNotAllowedByIdentity, clusterv1beta1.ConditionSeverityError, "")
+		clusterAccessor.MarkConditionFalse(infrastructurev1beta3.ClusterReadyCondition, infrastructurev1beta3.NamespaceNotAllowedByIdentity, clusterv1.ConditionSeverityError, "")
 		return nil, errors.Errorf("OCIClusterIdentity list of allowed namespaces doesn't include current cluster namespace %s", namespace)
 	}
 	clientProvider, err := GetOrBuildClientFromIdentity(ctx, client, identity, defaultRegion, clusterAccessor.GetClientOverrides(), namespace)
@@ -353,7 +353,7 @@ func CreateMachinePoolMachinesIfNotExists(ctx context.Context, params MachinePar
 		return err
 	}
 
-	instanceNameToMachinePoolMachine := make(map[string]infrav2exp.OCIMachinePoolMachine)
+	instanceNameToMachinePoolMachine := make(map[string]infrav3exp.OCIMachinePoolMachine)
 	for _, machine := range machineList.Items {
 		if machine.Spec.OCID != nil {
 			instanceNameToMachinePoolMachine[*machine.Spec.OCID] = machine
@@ -368,21 +368,22 @@ func CreateMachinePoolMachinesIfNotExists(ctx context.Context, params MachinePar
 			if !actualMachine.DeletionTimestamp.IsZero() || annotations.HasPaused(&actualMachine) {
 				continue
 			}
-			helper, err := v1beta1patch.NewHelper(&actualMachine, params.Client)
+			helper, err := patch.NewHelper(&actualMachine, params.Client)
 			if err != nil {
 				return err
 			}
 			actualMachine.Status.Ready = actualMachine.Status.Ready || specMachine.Status.Ready
+			scope.RecordInitialization(&actualMachine)
 			memberStatus, memberReason := metav1.ConditionFalse, clusterv1.NotReadyReason
 			if specMachine.Status.Ready {
 				memberStatus, memberReason = metav1.ConditionTrue, clusterv1.ReadyReason
 			}
-			v1beta2conditions.Set(&actualMachine, metav1.Condition{
+			conditions.Set(&actualMachine, metav1.Condition{
 				Type:   clusterv1.ReadyCondition,
 				Status: memberStatus,
 				Reason: memberReason,
 			})
-			if err := helper.Patch(ctx, &actualMachine, v1beta1patch.WithOwnedV1Beta2Conditions{
+			if err := helper.Patch(ctx, &actualMachine, patch.WithOwnedConditions{
 				Conditions: []string{clusterv1.ReadyCondition},
 			}); err != nil {
 				return err
@@ -394,7 +395,7 @@ func CreateMachinePoolMachinesIfNotExists(ctx context.Context, params MachinePar
 			clusterv1beta1.ClusterNameLabel:     params.Cluster.Name,
 			clusterv1beta1.MachinePoolNameLabel: format.MustFormatValue(params.MachinePool.Name),
 		}
-		infraMachine := &infrav2exp.OCIMachinePoolMachine{
+		infraMachine := &infrav3exp.OCIMachinePoolMachine{
 			ObjectMeta: metav1.ObjectMeta{
 				Namespace:    params.Namespace,
 				GenerateName: params.MachinePool.Name,
@@ -405,40 +406,41 @@ func CreateMachinePoolMachinesIfNotExists(ctx context.Context, params MachinePar
 					{
 						Kind:       params.InfraMachinePoolKind,
 						Name:       params.InfraMachinePoolName,
-						APIVersion: infrav2exp.GroupVersion.String(),
+						APIVersion: infrav3exp.GroupVersion.String(),
 						UID:        params.InfraMachinePoolUID,
 					},
 				},
 			},
-			Spec: infrav2exp.OCIMachinePoolMachineSpec{
+			Spec: infrav3exp.OCIMachinePoolMachineSpec{
 				OCID:         specMachine.Spec.OCID,
 				ProviderID:   specMachine.Spec.ProviderID,
 				InstanceName: specMachine.Spec.InstanceName,
 				MachineType:  specMachine.Spec.MachineType,
 			},
 		}
-		controllerutil.AddFinalizer(infraMachine, infrav2exp.MachinePoolMachineFinalizer)
+		controllerutil.AddFinalizer(infraMachine, infrav3exp.MachinePoolMachineFinalizer)
 		params.Logger.Info("Creating machinepool  machine", "machine", infraMachine.Name, "instanceName", specMachine.Name)
 
 		if err := params.Client.Create(ctx, infraMachine); err != nil {
 			return errors.Wrap(err, "failed to create machine")
 		}
 		// The API server strips status from Create when /status is enabled.
-		helper, err := v1beta1patch.NewHelper(infraMachine, params.Client)
+		helper, err := patch.NewHelper(infraMachine, params.Client)
 		if err != nil {
 			return err
 		}
 		infraMachine.Status.Ready = infraMachine.Status.Ready || specMachine.Status.Ready
+		scope.RecordInitialization(infraMachine)
 		memberStatus, memberReason := metav1.ConditionFalse, clusterv1.NotReadyReason
 		if specMachine.Status.Ready {
 			memberStatus, memberReason = metav1.ConditionTrue, clusterv1.ReadyReason
 		}
-		v1beta2conditions.Set(infraMachine, metav1.Condition{
+		conditions.Set(infraMachine, metav1.Condition{
 			Type:   clusterv1.ReadyCondition,
 			Status: memberStatus,
 			Reason: memberReason,
 		})
-		if err := helper.Patch(ctx, infraMachine, v1beta1patch.WithOwnedV1Beta2Conditions{
+		if err := helper.Patch(ctx, infraMachine, patch.WithOwnedConditions{
 			Conditions: []string{clusterv1.ReadyCondition},
 		}); err != nil {
 			return errors.Wrap(err, "failed to set machine status")
@@ -448,8 +450,8 @@ func CreateMachinePoolMachinesIfNotExists(ctx context.Context, params MachinePar
 	return nil
 }
 
-func getMachinepoolMachines(ctx context.Context, c client.Client, machinePool *clusterv1.MachinePool, cluster *clusterv1.Cluster, namespace string) (*infrav2exp.OCIMachinePoolMachineList, error) {
-	machineList := &infrav2exp.OCIMachinePoolMachineList{}
+func getMachinepoolMachines(ctx context.Context, c client.Client, machinePool *clusterv1.MachinePool, cluster *clusterv1.Cluster, namespace string) (*infrav3exp.OCIMachinePoolMachineList, error) {
+	machineList := &infrav3exp.OCIMachinePoolMachineList{}
 	labels := map[string]string{
 		clusterv1.ClusterNameLabel:     cluster.Name,
 		clusterv1.MachinePoolNameLabel: format.MustFormatValue(machinePool.Name),
@@ -553,7 +555,7 @@ type MachineParams struct {
 	InfraMachinePoolKind string                             // the kind of infra machinepool(can be managed/self managed/virtual)
 	InfraMachinePoolUID  types.UID                          // the UID of the infra machinepool
 	Namespace            string                             // the namespace in which machinepool machine has to be created
-	SpecInfraMachines    []infrav2exp.OCIMachinePoolMachine // the spec of actual machines in the pool
+	SpecInfraMachines    []infrav3exp.OCIMachinePoolMachine // the spec of actual machines in the pool
 	Logger               *logr.Logger                       // the logger which has to be used
 }
 
