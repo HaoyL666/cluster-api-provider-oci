@@ -27,6 +27,7 @@ import (
 	infrastructurev1beta2 "github.com/oracle/cluster-api-provider-oci/api/v1beta2"
 	"github.com/oracle/cluster-api-provider-oci/cloud/scope"
 	"github.com/oracle/oci-go-sdk/v65/common"
+	"github.com/oracle/oci-go-sdk/v65/core"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -225,6 +226,69 @@ func TestOCIMachineLifecycle(t *testing.T) {
 
 	launches, _, _ := fakeOCI.compute.counts()
 	g.Expect(launches).To(Equal(1))
+
+	for _, state := range []core.InstanceLifecycleStateEnum{
+		core.InstanceLifecycleStateStopped,
+		core.InstanceLifecycleStateStopping,
+		core.InstanceLifecycleStateMoving,
+	} {
+		t.Run("upgrade-history/"+string(state), func(t *testing.T) {
+			g := NewWithT(t)
+			stored := &infrastructurev1beta2.OCIMachine{}
+			g.Expect(testEnvironment.GetAPIReader().Get(testContext, ociMachineKey, stored)).To(Succeed())
+			if stored.Annotations == nil {
+				stored.Annotations = map[string]string{}
+			}
+			stored.Annotations[clusterv1.PausedAnnotation] = ""
+			g.Expect(testEnvironment.Update(testContext, stored)).To(Succeed())
+			g.Eventually(func(g Gomega) {
+				cached := &infrastructurev1beta2.OCIMachine{}
+				g.Expect(testEnvironment.Get(testContext, ociMachineKey, cached)).To(Succeed())
+				g.Expect(cached.Annotations).To(HaveKey(clusterv1.PausedAnnotation))
+			}).WithTimeout(5 * time.Second).WithPolling(50 * time.Millisecond).Should(Succeed())
+			_, _, inspections := fakeOCI.compute.counts()
+			g.Consistently(func() int {
+				_, _, count := fakeOCI.compute.counts()
+				return count
+			}).WithTimeout(300 * time.Millisecond).WithPolling(50 * time.Millisecond).Should(Equal(inspections))
+
+			// Model a pre-bridge object: real v2 status records completed
+			// provisioning, but has no initialization mirror yet.
+			g.Expect(testEnvironment.GetAPIReader().Get(testContext, ociMachineKey, stored)).To(Succeed())
+			stored.Status.Ready = true
+			stored.Status.V1Beta2 = nil
+			g.Expect(testEnvironment.Status().Update(testContext, stored)).To(Succeed())
+			g.Eventually(func(g Gomega) {
+				cached := &infrastructurev1beta2.OCIMachine{}
+				g.Expect(testEnvironment.Get(testContext, ociMachineKey, cached)).To(Succeed())
+				g.Expect(cached.Status.Ready).To(BeTrue())
+				g.Expect(cached.Status.V1Beta2).To(BeNil())
+			}).WithTimeout(5 * time.Second).WithPolling(50 * time.Millisecond).Should(Succeed())
+			fakeOCI.compute.setInstanceLifecycleState(*stored.Spec.InstanceId, state)
+			delete(stored.Annotations, clusterv1.PausedAnnotation)
+			g.Expect(testEnvironment.Update(testContext, stored)).To(Succeed())
+			g.Eventually(func(g Gomega) {
+				g.Expect(testEnvironment.GetAPIReader().Get(testContext, ociMachineKey, stored)).To(Succeed())
+				g.Expect(stored.Status.Ready).To(BeFalse())
+				expectModernHealth(g, stored, "Ready", metav1.ConditionFalse)
+			}).WithTimeout(10 * time.Second).WithPolling(50 * time.Millisecond).Should(Succeed())
+			g.Expect(stored.Status.V1Beta2).NotTo(BeNil())
+			g.Expect(stored.Status.V1Beta2.Initialization).NotTo(BeNil(), "initial Ready=true must survive the first unhealthy reconciliation")
+			g.Expect(stored.Status.V1Beta2.Initialization.Provisioned).To(Equal(common.Bool(true)))
+
+			fakeOCI.compute.setInstanceLifecycleState(*stored.Spec.InstanceId, core.InstanceLifecycleStateRunning)
+			if stored.Annotations == nil {
+				stored.Annotations = map[string]string{}
+			}
+			stored.Annotations["integration-test/reconcile"] = time.Now().UTC().Format(time.RFC3339Nano)
+			g.Expect(testEnvironment.Update(testContext, stored)).To(Succeed())
+			g.Eventually(func(g Gomega) {
+				g.Expect(testEnvironment.GetAPIReader().Get(testContext, ociMachineKey, stored)).To(Succeed())
+				g.Expect(stored.Status.Ready).To(BeTrue())
+				expectModernHealth(g, stored, "Ready", metav1.ConditionTrue)
+			}).WithTimeout(10 * time.Second).WithPolling(50 * time.Millisecond).Should(Succeed())
+		})
+	}
 
 	g.Expect(testEnvironment.Delete(testContext, ociMachine)).To(Succeed())
 	g.Eventually(func(g Gomega) {

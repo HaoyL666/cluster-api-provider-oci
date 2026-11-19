@@ -18,11 +18,12 @@ package scope
 
 import (
 	"context"
+	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/golang/mock/gomock"
-	infrastructurev1beta2 "github.com/oracle/cluster-api-provider-oci/api/v1beta2"
+	infrastructurev1beta3 "github.com/oracle/cluster-api-provider-oci/api/v1beta3"
 	"github.com/oracle/cluster-api-provider-oci/cloud/services/identity/mock_identity"
 	"github.com/oracle/oci-go-sdk/v65/common"
 	"github.com/oracle/oci-go-sdk/v65/identity"
@@ -195,42 +196,42 @@ func TestClusterScope_ReconcileFailureDomains(t *testing.T) {
 
 	tests := []struct {
 		name                string
-		spec                infrastructurev1beta2.OCIClusterSpec
+		spec                infrastructurev1beta3.OCIClusterSpec
 		wantErr             bool
 		expectedError       string
 		expectedErrorPrefix string
 	}{
 		{
 			name: "3ad region",
-			spec: infrastructurev1beta2.OCIClusterSpec{CompartmentId: "3ad"},
+			spec: infrastructurev1beta3.OCIClusterSpec{CompartmentId: "3ad"},
 		},
 		{
 			name: "1ad region",
-			spec: infrastructurev1beta2.OCIClusterSpec{CompartmentId: "1ad"},
+			spec: infrastructurev1beta3.OCIClusterSpec{CompartmentId: "1ad"},
 		},
 		{
 			name:          "2ad region",
-			spec:          infrastructurev1beta2.OCIClusterSpec{CompartmentId: "2ad"},
+			spec:          infrastructurev1beta3.OCIClusterSpec{CompartmentId: "2ad"},
 			wantErr:       true,
 			expectedError: "invalid number of Availability Domains, should be either 1 or 3, but got 2",
 		},
 		{
 			name:          "list ad error",
-			spec:          infrastructurev1beta2.OCIClusterSpec{CompartmentId: "list-ad-error"},
+			spec:          infrastructurev1beta3.OCIClusterSpec{CompartmentId: "list-ad-error"},
 			wantErr:       true,
 			expectedError: "some error",
 		},
 		{
 			name:          "list fd error",
-			spec:          infrastructurev1beta2.OCIClusterSpec{CompartmentId: "list-fd-error"},
+			spec:          infrastructurev1beta3.OCIClusterSpec{CompartmentId: "list-fd-error"},
 			wantErr:       true,
 			expectedError: "some error",
 		},
 		{
 			name: "should not call oci api",
-			spec: infrastructurev1beta2.OCIClusterSpec{
+			spec: infrastructurev1beta3.OCIClusterSpec{
 				CompartmentId: "2ad",
-				AvailabilityDomains: map[string]infrastructurev1beta2.OCIAvailabilityDomain{
+				AvailabilityDomains: map[string]infrastructurev1beta3.OCIAvailabilityDomain{
 					"ad-1": {
 						Name:         "ad-1",
 						FaultDomains: []string{"fault-domain-1", "fault-domain-2", "fault-domain-3"},
@@ -241,9 +242,9 @@ func TestClusterScope_ReconcileFailureDomains(t *testing.T) {
 		},
 		{
 			name: "ad does not have number suffix",
-			spec: infrastructurev1beta2.OCIClusterSpec{
+			spec: infrastructurev1beta3.OCIClusterSpec{
 				CompartmentId: "2ad",
-				AvailabilityDomains: map[string]infrastructurev1beta2.OCIAvailabilityDomain{
+				AvailabilityDomains: map[string]infrastructurev1beta3.OCIAvailabilityDomain{
 					"ad1": {
 						Name:         "ad1",
 						FaultDomains: []string{"fault-domain-1", "fault-domain-2", "fault-domain-3"},
@@ -263,9 +264,9 @@ func TestClusterScope_ReconcileFailureDomains(t *testing.T) {
 		},
 		{
 			name: "ad suffix is not a valid integer",
-			spec: infrastructurev1beta2.OCIClusterSpec{
+			spec: infrastructurev1beta3.OCIClusterSpec{
 				CompartmentId: "2ad",
-				AvailabilityDomains: map[string]infrastructurev1beta2.OCIAvailabilityDomain{
+				AvailabilityDomains: map[string]infrastructurev1beta3.OCIAvailabilityDomain{
 					"adone": {
 						Name:         "ad1",
 						FaultDomains: []string{"fault-domain-1", "fault-domain-2", "fault-domain-3"},
@@ -288,7 +289,7 @@ func TestClusterScope_ReconcileFailureDomains(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			ociClusterAccessor := OCISelfManagedCluster{
-				OCICluster: &infrastructurev1beta2.OCICluster{
+				OCICluster: &infrastructurev1beta3.OCICluster{
 					Spec: tt.spec,
 					ObjectMeta: metav1.ObjectMeta{
 						UID: "a",
@@ -339,7 +340,68 @@ func (o matcherCustomizer) Matches(x interface{}) bool {
 
 func (o *matcherCustomizer) String() string {
 	if o.err == nil {
-		return "is as expected"
+
 	}
 	return o.err.Error()
+}
+
+// The domain names and placement attributes must remain stable across the map-to-list migration.
+func TestNativeFailureDomainPlacement(t *testing.T) {
+	for _, managed := range []bool{false, true} {
+		for _, singleAD := range []bool{false, true} {
+			name := "self-managed"
+			if managed {
+				name = "managed"
+			}
+			if singleAD {
+				name += "/single-ad"
+			} else {
+				name += "/multi-ad"
+			}
+			t.Run(name, func(t *testing.T) {
+				ads := map[string]infrastructurev1beta3.OCIAvailabilityDomain{}
+				expected := map[string]map[string]string{}
+				if singleAD {
+					ads["region:AD-1"] = infrastructurev1beta3.OCIAvailabilityDomain{FaultDomains: []string{"FAULT-DOMAIN-1", "FAULT-DOMAIN-2", "FAULT-DOMAIN-3"}}
+					for _, id := range []string{"1", "2", "3"} {
+						expected[id] = map[string]string{AvailabilityDomain: "region:AD-1", FaultDomain: "FAULT-DOMAIN-" + id}
+					}
+				} else {
+					for _, id := range []string{"1", "2", "3"} {
+						ads["region:AD-"+id] = infrastructurev1beta3.OCIAvailabilityDomain{}
+						expected[id] = map[string]string{AvailabilityDomain: "region:AD-" + id}
+					}
+				}
+				var accessor OCIClusterAccessor
+				if managed {
+					accessor = &OCIManagedCluster{OCIManagedCluster: &infrastructurev1beta3.OCIManagedCluster{Spec: infrastructurev1beta3.OCIManagedClusterSpec{AvailabilityDomains: ads}}}
+				} else {
+					accessor = &OCISelfManagedCluster{OCICluster: &infrastructurev1beta3.OCICluster{Spec: infrastructurev1beta3.OCIClusterSpec{AvailabilityDomains: ads}}}
+				}
+				logger := log.Log
+				scope := &ClusterScope{OCIClusterAccessor: accessor, Logger: &logger}
+				if err := scope.ReconcileFailureDomains(context.Background()); err != nil {
+					t.Fatal(err)
+				}
+				domains := accessor.GetFailureDomains()
+				if len(domains) != len(expected) {
+					t.Fatalf("domains = %#v", domains)
+				}
+				for i, domain := range domains {
+					if domain.Name != []string{"1", "2", "3"}[i] || domain.ControlPlane == nil || !*domain.ControlPlane || !reflect.DeepEqual(domain.Attributes, expected[domain.Name]) {
+						t.Fatalf("placement changed: %#v", domain)
+					}
+				}
+				before := append(domains[:0:0], domains...)
+				if err := scope.ReconcileFailureDomains(context.Background()); err != nil {
+					t.Fatal(err)
+				}
+				// Updating a named entry must not duplicate it or change its position.
+				accessor.SetFailureDomain(domains[1].Name, domains[1])
+				if !reflect.DeepEqual(accessor.GetFailureDomains(), before) {
+					t.Fatal("reconciliation changed existing domain names or placement")
+				}
+			})
+		}
+	}
 }
