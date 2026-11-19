@@ -107,7 +107,6 @@ type OCIManagedClusterStatus struct {
 //+kubebuilder:subresource:status
 
 // OCIManagedCluster is the Schema for the ocimanagedclusters API.
-// +kubebuilder:unservedversion
 type OCIManagedCluster struct {
 	metav1.TypeMeta   `json:",inline"`
 	metav1.ObjectMeta `json:"metadata,omitempty"`

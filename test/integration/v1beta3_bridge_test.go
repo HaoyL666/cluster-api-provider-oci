@@ -20,41 +20,29 @@ package integration_test
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"fmt"
 	"io"
-	"net/http"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	. "github.com/onsi/gomega"
-	v1 "github.com/oracle/cluster-api-provider-oci/api/v1beta1"
-	v2 "github.com/oracle/cluster-api-provider-oci/api/v1beta2"
 	v3 "github.com/oracle/cluster-api-provider-oci/api/v1beta3"
-	exp1 "github.com/oracle/cluster-api-provider-oci/exp/api/v1beta1"
-	exp2 "github.com/oracle/cluster-api-provider-oci/exp/api/v1beta2"
-	exp3 "github.com/oracle/cluster-api-provider-oci/exp/api/v1beta3"
-	testenv "github.com/oracle/cluster-api-provider-oci/internal/test/envtest"
 	corev1 "k8s.io/api/core/v1"
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
-	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	yamlutil "k8s.io/apimachinery/pkg/util/yaml"
+	clusterv1 "sigs.k8s.io/cluster-api/api/core/v1beta2"
 	utilconversion "sigs.k8s.io/cluster-api/util/conversion"
 	"sigs.k8s.io/controller-runtime/pkg/client"
-	"sigs.k8s.io/controller-runtime/pkg/manager"
-	crconversion "sigs.k8s.io/controller-runtime/pkg/webhook/conversion"
 )
 
-// The isolated copies serve v3 solely to qualify the future serving/storage path.
-// Production manifests keep v3 unserved, v2 storage, and v2 admission handlers.
+// Exercise all served views with the production admission configuration and
+// v2 controllers/storage, including status and template metadata round trips.
 func TestV1Beta3ConversionBridge(t *testing.T) {
 	g := NewWithT(t)
 	repositoryRoot, err := filepath.Abs(filepath.Join("..", ".."))
@@ -63,7 +51,6 @@ func TestV1Beta3ConversionBridge(t *testing.T) {
 	rendered, err := command.Output()
 	g.Expect(err).NotTo(HaveOccurred(), "run make kustomize before integration tests")
 	decoder := yamlutil.NewYAMLOrJSONDecoder(bytes.NewReader(rendered), 4096)
-	directory := t.TempDir()
 	kinds := []string{}
 	definitions := 0
 	for {
@@ -90,31 +77,16 @@ func TestV1Beta3ConversionBridge(t *testing.T) {
 				storage = append(storage, version.Name)
 			}
 			if version.Name == "v1beta3" {
-				g.Expect(version.Served).To(BeFalse(), crd.Name)
+				g.Expect(version.Served).To(BeTrue(), crd.Name)
 				g.Expect(version.Storage).To(BeFalse(), crd.Name)
-				version.Served = true
 				kinds = append(kinds, crd.Spec.Names.Kind)
 			}
 		}
 		g.Expect(storage).To(Equal([]string{"v1beta2"}), crd.Name)
-		raw, err := json.Marshal(crd)
-		g.Expect(err).NotTo(HaveOccurred())
-		g.Expect(os.WriteFile(filepath.Join(directory, crd.Name+".json"), raw, 0600)).To(Succeed())
 	}
 	g.Expect(definitions).To(Equal(14))
 	g.Expect(kinds).To(HaveLen(13))
-	scheme := runtime.NewScheme()
-	for _, add := range []func(*runtime.Scheme) error{corev1.AddToScheme, v1.AddToScheme, v2.AddToScheme, v3.AddToScheme, exp1.AddToScheme, exp2.AddToScheme, exp3.AddToScheme} {
-		g.Expect(add(scheme)).To(Succeed())
-	}
-	isolated, err := testenv.Start(testContext, testenv.Options{Scheme: scheme, CRDDirectoryPaths: []string{directory}, SetupManager: func(ctx context.Context, mgr manager.Manager) error {
-		mgr.GetWebhookServer().Register("/convert", crconversion.NewWebhookHandler(mgr.GetScheme(), mgr.GetConverterRegistry()))
-		return nil
-	}})
-	g.Expect(err).NotTo(HaveOccurred())
-	t.Cleanup(func() { g.Expect(isolated.Stop()).To(Succeed()) })
-	g.Eventually(func() error { return isolated.GetWebhookServer().StartedChecker()(&http.Request{}) }, 10*time.Second, 50*time.Millisecond).Should(Succeed())
-	apiClient, err := client.New(isolated.Config, client.Options{Scheme: scheme})
+	apiClient, err := client.New(testEnvironment.Config, client.Options{Scheme: testEnvironment.GetScheme()})
 	g.Expect(err).NotTo(HaveOccurred())
 	namespace := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{GenerateName: "conversion-bridge-"}}
 	g.Expect(apiClient.Create(testContext, namespace)).To(Succeed())
@@ -139,7 +111,7 @@ func TestV1Beta3ConversionBridge(t *testing.T) {
 				for _, version := range []string{"v1beta1", "v1beta2"} {
 					oldView := bridgeObject(kind, version, namespace.Name, name)
 					g.Expect(apiClient.Get(testContext, key, oldView)).To(Succeed())
-					oldView.SetAnnotations(map[string]string{utilconversion.DataAnnotation: oldView.GetAnnotations()[utilconversion.DataAnnotation], "ordinary": "updated"})
+					oldView.SetAnnotations(map[string]string{clusterv1.PausedAnnotation: "", utilconversion.DataAnnotation: oldView.GetAnnotations()[utilconversion.DataAnnotation], "ordinary": "updated"})
 					g.Expect(apiClient.Update(testContext, oldView)).To(Succeed())
 					g.Expect(apiClient.Get(testContext, key, current)).To(Succeed())
 					team, _, err := unstructured.NestedString(current.Object, "spec", "template", "metadata", "labels", "team")
@@ -174,7 +146,7 @@ func TestV1Beta3ConversionBridge(t *testing.T) {
 					fake.Object["status"] = bridgeStatus(kind, true, "Forged")
 					raw, err := json.Marshal(fake.Object)
 					g.Expect(err).NotTo(HaveOccurred())
-					view.SetAnnotations(map[string]string{utilconversion.DataAnnotation: string(raw)})
+					view.SetAnnotations(map[string]string{clusterv1.PausedAnnotation: "", utilconversion.DataAnnotation: string(raw)})
 					g.Expect(apiClient.Update(testContext, view)).To(Succeed())
 					g.Expect(apiClient.Get(testContext, key, current)).To(Succeed())
 					expectBridgeMilestone(g, current, kind, false)
@@ -202,7 +174,7 @@ func TestV1Beta3ConversionBridge(t *testing.T) {
 					forged.Object["status"] = bridgeStatus(kind, false, "Forged")
 					raw, err := json.Marshal(forged.Object)
 					g.Expect(err).NotTo(HaveOccurred())
-					oldView.SetAnnotations(map[string]string{utilconversion.DataAnnotation: string(raw), "ordinary": "updated"})
+					oldView.SetAnnotations(map[string]string{clusterv1.PausedAnnotation: "", utilconversion.DataAnnotation: string(raw), "ordinary": "updated"})
 					g.Expect(apiClient.Update(testContext, oldView)).To(Succeed())
 					g.Expect(apiClient.Get(testContext, key, current)).To(Succeed())
 					expectBridgeMilestone(g, current, kind, true)
@@ -237,7 +209,7 @@ func TestV1Beta3ConversionBridge(t *testing.T) {
 					forged.Object["status"] = bridgeStatus(kind, true, "Forged")
 					raw, err = json.Marshal(forged.Object)
 					g.Expect(err).NotTo(HaveOccurred())
-					draft.SetAnnotations(map[string]string{utilconversion.DataAnnotation: string(raw)})
+					draft.SetAnnotations(map[string]string{clusterv1.PausedAnnotation: "", utilconversion.DataAnnotation: string(raw)})
 					g.Expect(apiClient.Create(testContext, draft)).To(Succeed())
 					created := bridgeObject(kind, "v1beta3", namespace.Name, draft.GetName())
 					g.Expect(apiClient.Get(testContext, client.ObjectKeyFromObject(draft), created)).To(Succeed())
@@ -258,13 +230,14 @@ func TestV1Beta3ConversionBridge(t *testing.T) {
 }
 
 func bridgeObject(kind, version, namespace, name string) *unstructured.Unstructured {
-	resource := &unstructured.Unstructured{Object: map[string]interface{}{"apiVersion": v3.GroupVersion.Group + "/" + version, "kind": kind, "metadata": map[string]interface{}{"name": name, "namespace": namespace}}}
+	resource := &unstructured.Unstructured{Object: map[string]interface{}{"apiVersion": v3.GroupVersion.Group + "/" + version, "kind": kind, "metadata": map[string]interface{}{"name": name, "namespace": namespace, "annotations": map[string]interface{}{clusterv1.PausedAnnotation: ""}}}}
 	spec := map[string]interface{}{}
 	baseKind := strings.TrimSuffix(kind, "Template")
 	if baseKind == "OCICluster" || baseKind == "OCIManagedCluster" {
 		spec["compartmentId"] = "ocid1.compartment.oc1..conversion-test"
 	}
 	if baseKind == "OCIMachine" {
+		spec["shape"] = "VM.Standard.E4.Flex"
 		spec["metadata"] = map[string]interface{}{"provider-boot": "retained"}
 	}
 	if baseKind == "OCIManagedControlPlane" || baseKind == "OCIManagedMachinePool" {

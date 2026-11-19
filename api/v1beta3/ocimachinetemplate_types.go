@@ -40,7 +40,6 @@ type OCIMachineTemplateResource struct {
 // +kubebuilder:resource:path=ocimachinetemplates,scope=Namespaced,categories=cluster-api
 
 // OCIMachineTemplate is the schema for the OCI compute instance machine template.
-// +kubebuilder:unservedversion
 type OCIMachineTemplate struct {
 	metav1.TypeMeta   `json:",inline"`
 	metav1.ObjectMeta `json:"metadata,omitempty"`

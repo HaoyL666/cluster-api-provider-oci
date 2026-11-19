@@ -200,7 +200,6 @@ type OCIMachineStatus struct {
 //+kubebuilder:subresource:status
 
 // OCIMachine is the Schema for the ocimachines API.
-// +kubebuilder:unservedversion
 type OCIMachine struct {
 	metav1.TypeMeta   `json:",inline"`
 	metav1.ObjectMeta `json:"metadata,omitempty"`

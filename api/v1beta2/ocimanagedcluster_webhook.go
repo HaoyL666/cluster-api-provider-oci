@@ -19,6 +19,7 @@ package v1beta2
 import (
 	"context"
 	"fmt"
+
 	"github.com/oracle/oci-go-sdk/v65/common"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -31,15 +32,13 @@ import (
 
 var managedclusterlogger = ctrl.Log.WithName("ocimanagedcluster-resource")
 
+// +k8s:conversion-gen=false
 type OCIManagedClusterWebhook struct{}
 
 var (
 	_ webhook.CustomDefaulter = &OCIManagedClusterWebhook{}
 	_ webhook.CustomValidator = &OCIManagedClusterWebhook{}
 )
-
-// +kubebuilder:webhook:verbs=create;update,path=/validate-infrastructure-cluster-x-k8s-io-v1beta2-ocimanagedcluster,mutating=false,failurePolicy=fail,matchPolicy=Equivalent,groups=infrastructure.cluster.x-k8s.io,resources=ocimanagedclusters,versions=v1beta2,name=validation.ocimanagedcluster.infrastructure.cluster.x-k8s.io,sideEffects=None,admissionReviewVersions=v1beta1
-// +kubebuilder:webhook:verbs=create;update,path=/mutate-infrastructure-cluster-x-k8s-io-v1beta2-ocimanagedcluster,mutating=true,failurePolicy=fail,matchPolicy=Equivalent,groups=infrastructure.cluster.x-k8s.io,resources=ocimanagedclusters,versions=v1beta2,name=default.ocimanagedcluster.infrastructure.cluster.x-k8s.io,sideEffects=None,admissionReviewVersions=v1beta1
 
 func (*OCIManagedClusterWebhook) Default(_ context.Context, obj runtime.Object) error {
 	c, ok := obj.(*OCIManagedCluster)

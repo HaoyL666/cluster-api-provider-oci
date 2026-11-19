@@ -28,7 +28,9 @@ import (
 
 	jsonpatch "github.com/evanphx/json-patch/v5"
 	infrastructurev1beta2 "github.com/oracle/cluster-api-provider-oci/api/v1beta2"
+	infrastructurev1beta3 "github.com/oracle/cluster-api-provider-oci/api/v1beta3"
 	infrastructurev1beta2exp "github.com/oracle/cluster-api-provider-oci/exp/api/v1beta2"
+	infrastructurev1beta3exp "github.com/oracle/cluster-api-provider-oci/exp/api/v1beta3"
 	admissionv1 "k8s.io/api/admission/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -36,6 +38,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/rest"
+	utilconversion "sigs.k8s.io/cluster-api/util/conversion"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/webhook"
 	"sigs.k8s.io/controller-runtime/pkg/webhook/admission"
@@ -174,144 +177,248 @@ func TestWebhookRegistrationServesAdmissionReviews(t *testing.T) {
 		},
 	}
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			scheme := runtime.NewScheme()
-			if err := infrastructurev1beta2.AddToScheme(scheme); err != nil {
-				t.Fatalf("add infrastructure API types to scheme: %v", err)
-			}
-			if err := infrastructurev1beta2exp.AddToScheme(scheme); err != nil {
-				t.Fatalf("add experimental infrastructure API types to scheme: %v", err)
-			}
-
-			server := newPanicPropagatingWebhookServer()
-			mgr := &webhookTestManager{
-				scheme:   scheme,
-				server:   server,
-				registry: conversion.NewRegistry(),
-			}
-			if err := tt.setup(mgr); err != nil {
-				t.Fatalf("register production webhook: %v", err)
-			}
-			if len(server.admissionPaths) != tt.wantAdmissionWebhooks {
-				t.Fatalf("registered admission webhooks = %d, want %d", len(server.admissionPaths), tt.wantAdmissionWebhooks)
-			}
-
-			gvk := schema.GroupVersionKind{
-				Group:   infrastructurev1beta2.GroupVersion.Group,
-				Version: infrastructurev1beta2.GroupVersion.Version,
-				Kind:    tt.kind,
-			}
-			object := tt.object.DeepCopyObject()
-			object.GetObjectKind().SetGroupVersionKind(gvk)
-			object.(metav1.Object).SetName("registration-test")
-			objectJSON, err := json.Marshal(object)
-			if err != nil {
-				t.Fatalf("marshal admission object: %v", err)
-			}
-			updatedObject := object.DeepCopyObject()
-			updatedObject.(metav1.Object).SetLabels(map[string]string{"registration-test": "updated"})
-			updatedJSON, err := json.Marshal(updatedObject)
-			if err != nil {
-				t.Fatalf("marshal updated admission object: %v", err)
-			}
-			malformedJSON := []byte(fmt.Sprintf(`{"apiVersion":%q,"kind":%q,"spec":"invalid"}`, gvk.GroupVersion().String(), gvk.Kind))
-
-			for _, path := range server.admissionPaths {
-				t.Run(path, func(t *testing.T) {
-					type admissionCase struct {
-						name       string
-						operation  admissionv1.Operation
-						objectJSON []byte
-						wantCode   int32
-						wantField  string
+	for _, version := range []string{"v1beta2", "v1beta3"} {
+		t.Run(version, func(t *testing.T) {
+			for _, tt := range tests {
+				t.Run(tt.name, func(t *testing.T) {
+					scheme := runtime.NewScheme()
+					if err := infrastructurev1beta2.AddToScheme(scheme); err != nil {
+						t.Fatalf("add infrastructure API types to scheme: %v", err)
 					}
-					cases := []admissionCase{
-						{name: "valid-create", operation: admissionv1.Create, objectJSON: objectJSON, wantCode: http.StatusOK},
-						{name: "valid-update", operation: admissionv1.Update, objectJSON: updatedJSON, wantCode: http.StatusOK},
-						{name: "malformed-create", operation: admissionv1.Create, objectJSON: malformedJSON, wantCode: http.StatusBadRequest},
-						{name: "malformed-update", operation: admissionv1.Update, objectJSON: malformedJSON, wantCode: http.StatusBadRequest},
+					if err := infrastructurev1beta2exp.AddToScheme(scheme); err != nil {
+						t.Fatalf("add experimental infrastructure API types to scheme: %v", err)
 					}
-					if strings.HasPrefix(path, "/validate-") {
-						for _, invalid := range []struct {
-							operation admissionv1.Operation
-							mutate    func(runtime.Object) string
-						}{
-							{admissionv1.Create, tt.invalidCreate},
-							{admissionv1.Update, tt.invalidUpdate},
-						} {
-							if invalid.mutate == nil {
-								continue
+
+					server := newPanicPropagatingWebhookServer()
+					mgr := &webhookTestManager{
+						scheme:   scheme,
+						server:   server,
+						registry: conversion.NewRegistry(),
+					}
+					setup := tt.setup
+					wantWebhooks := tt.wantAdmissionWebhooks
+					if version == "v1beta3" {
+						setup = func(mgr ctrl.Manager) error {
+							switch tt.kind {
+							case "OCICluster":
+								return (&infrastructurev1beta3.OCICluster{}).SetupWebhookWithManager(mgr)
+							case "OCIManagedCluster":
+								return (&infrastructurev1beta3.OCIManagedCluster{}).SetupWebhookWithManager(mgr)
+							case "OCIMachineTemplate":
+								return (&infrastructurev1beta3.OCIMachineTemplate{}).SetupWebhookWithManager(mgr)
+							case "OCIManagedControlPlane":
+								return (&infrastructurev1beta3.OCIManagedControlPlane{}).SetupWebhookWithManager(mgr)
+							case "OCIManagedMachinePool":
+								return (&infrastructurev1beta3exp.OCIManagedMachinePool{}).SetupWebhookWithManager(mgr)
+							case "OCIVirtualMachinePool":
+								return (&infrastructurev1beta3exp.OCIVirtualMachinePool{}).SetupWebhookWithManager(mgr)
 							}
-							invalidObject := object.DeepCopyObject()
-							field := invalid.mutate(invalidObject)
-							invalidJSON, err := json.Marshal(invalidObject)
-							if err != nil {
-								t.Fatalf("marshal invalid admission object: %v", err)
-							}
-							cases = append(cases, admissionCase{
-								name:       "invalid-" + strings.ToLower(string(invalid.operation)),
-								operation:  invalid.operation,
-								objectJSON: invalidJSON,
-								wantCode:   http.StatusUnprocessableEntity,
-								wantField:  field,
-							})
+							return fmt.Errorf("unexpected kind %s", tt.kind)
+						}
+						if err := infrastructurev1beta3.AddToScheme(scheme); err != nil {
+							t.Fatal(err)
+						}
+						if err := infrastructurev1beta3exp.AddToScheme(scheme); err != nil {
+							t.Fatal(err)
 						}
 					}
-					for _, tc := range cases {
-						t.Run(tc.name, func(t *testing.T) {
-							request := admissionv1.AdmissionRequest{
-								UID:       types.UID("webhook-registration-test"),
-								Kind:      metav1.GroupVersionKind(gvk),
-								Resource:  metav1.GroupVersionResource{Group: gvk.Group, Version: gvk.Version, Resource: strings.ToLower(gvk.Kind) + "s"},
-								Operation: tc.operation,
-								Object:    runtime.RawExtension{Raw: tc.objectJSON},
+					if err := setup(mgr); err != nil {
+						t.Fatalf("register production webhook: %v", err)
+					}
+					if len(server.admissionPaths) != wantWebhooks {
+						t.Fatalf("registered admission webhooks = %d, want %d", len(server.admissionPaths), wantWebhooks)
+					}
+
+					gvk := schema.GroupVersionKind{
+						Group:   infrastructurev1beta2.GroupVersion.Group,
+						Version: version,
+						Kind:    tt.kind,
+					}
+					object := tt.object.DeepCopyObject()
+					object.GetObjectKind().SetGroupVersionKind(gvk)
+					object.(metav1.Object).SetName("registration-test")
+					object.(metav1.Object).SetAnnotations(map[string]string{
+						"ordinary": "retained", utilconversion.DataAnnotation: "admission must not consume conversion snapshots",
+					})
+					objectJSON, err := json.Marshal(object)
+					if err != nil {
+						t.Fatalf("marshal admission object: %v", err)
+					}
+					updatedObject := object.DeepCopyObject()
+					updatedObject.(metav1.Object).SetLabels(map[string]string{"registration-test": "updated"})
+					updatedJSON, err := json.Marshal(updatedObject)
+					if err != nil {
+						t.Fatalf("marshal updated admission object: %v", err)
+					}
+					if version == "v1beta3" && !strings.HasSuffix(tt.kind, "Template") {
+						for _, raw := range []*[]byte{&objectJSON, &updatedJSON} {
+							var content map[string]interface{}
+							if err := json.Unmarshal(*raw, &content); err != nil {
+								t.Fatal(err)
 							}
-							if tc.operation == admissionv1.Update {
-								request.OldObject = runtime.RawExtension{Raw: objectJSON}
+							milestone := "provisioned"
+							if tt.kind == "OCIManagedControlPlane" {
+								milestone = "controlPlaneInitialized"
 							}
-							response := serveAdmissionReview(t, server, path, request)
-							wantAllowed := tc.wantCode == http.StatusOK
-							if response.Allowed != wantAllowed {
-								t.Fatalf("admission allowed = %t, want %t; result: %+v", response.Allowed, wantAllowed, response.Result)
+							content["status"] = map[string]interface{}{
+								"ready":          false,
+								"initialization": map[string]interface{}{milestone: true},
+								"conditions":     []interface{}{map[string]interface{}{"type": "Ready", "status": "False", "reason": "Observed", "message": "retained", "lastTransitionTime": "2026-11-17T00:00:00Z"}},
 							}
-							if response.Result == nil || response.Result.Code != tc.wantCode {
-								t.Fatalf("admission result = %+v, want code %d", response.Result, tc.wantCode)
+							if tt.kind == "OCIManagedControlPlane" {
+								content["status"].(map[string]interface{})["initialized"] = false
 							}
-							if tc.wantField != "" {
-								if response.Result.Reason != metav1.StatusReasonInvalid || response.Result.Details == nil {
-									t.Fatalf("admission result = %+v, want Invalid status with field details", response.Result)
-								}
-								found := false
-								for _, cause := range response.Result.Details.Causes {
-									if cause.Field == tc.wantField {
-										found = true
+							if strings.HasSuffix(tt.kind, "MachinePool") {
+								content["status"].(map[string]interface{})["replicas"] = 0
+							}
+							if tt.kind == "OCICluster" || tt.kind == "OCIManagedCluster" {
+								content["status"].(map[string]interface{})["failureDomains"] = []interface{}{map[string]interface{}{"name": "ad-1", "controlPlane": true}}
+							}
+							*raw, err = json.Marshal(content)
+							if err != nil {
+								t.Fatal(err)
+							}
+						}
+					}
+					malformedJSON := []byte(fmt.Sprintf(`{"apiVersion":%q,"kind":%q,"spec":"invalid"}`, gvk.GroupVersion().String(), gvk.Kind))
+
+					for _, path := range server.admissionPaths {
+						if !strings.HasSuffix(path, "-"+strings.ToLower(tt.kind)) {
+							continue
+						}
+						t.Run(path, func(t *testing.T) {
+							type admissionCase struct {
+								name        string
+								operation   admissionv1.Operation
+								objectJSON  []byte
+								wantCode    int32
+								wantField   string
+								wantWarning bool
+							}
+							cases := []admissionCase{
+								{name: "valid-create", operation: admissionv1.Create, objectJSON: objectJSON, wantCode: http.StatusOK},
+								{name: "valid-update", operation: admissionv1.Update, objectJSON: updatedJSON, wantCode: http.StatusOK},
+								{name: "malformed-create", operation: admissionv1.Create, objectJSON: malformedJSON, wantCode: http.StatusBadRequest},
+								{name: "malformed-update", operation: admissionv1.Update, objectJSON: malformedJSON, wantCode: http.StatusBadRequest},
+							}
+							if strings.HasPrefix(path, "/validate-") {
+								for _, invalid := range []struct {
+									operation admissionv1.Operation
+									mutate    func(runtime.Object) string
+								}{
+									{admissionv1.Create, tt.invalidCreate},
+									{admissionv1.Update, tt.invalidUpdate},
+								} {
+									if invalid.mutate == nil {
+										continue
 									}
-								}
-								if !found {
-									t.Fatalf("admission causes = %+v, want field %q", response.Result.Details.Causes, tc.wantField)
+									invalidObject := object.DeepCopyObject()
+									field := invalid.mutate(invalidObject)
+									invalidJSON, err := json.Marshal(invalidObject)
+									if err != nil {
+										t.Fatalf("marshal invalid admission object: %v", err)
+									}
+									cases = append(cases, admissionCase{
+										name:       "invalid-" + strings.ToLower(string(invalid.operation)),
+										operation:  invalid.operation,
+										objectJSON: invalidJSON,
+										wantCode:   http.StatusUnprocessableEntity,
+										wantField:  field,
+									})
 								}
 							}
-							if wantAllowed && strings.HasPrefix(path, "/mutate-") {
-								if response.PatchType == nil || *response.PatchType != admissionv1.PatchTypeJSONPatch {
-									t.Fatalf("admission patch type = %v, want JSONPatch", response.PatchType)
-								}
-								patch, err := jsonpatch.DecodePatch(response.Patch)
+							if tt.kind == "OCIManagedMachinePool" && strings.HasPrefix(path, "/validate-") {
+								pool := object.DeepCopyObject().(*infrastructurev1beta2exp.OCIManagedMachinePool)
+								image := "ocid1.image.oc1..custom"
+								pool.Spec.NodeSourceViaImage = &infrastructurev1beta2exp.NodeSourceViaImage{ImageId: &image}
+								objectJSON, err = json.Marshal(pool)
 								if err != nil {
-									t.Fatalf("decode defaulting patch: %v", err)
+									t.Fatal(err)
 								}
-								defaultedJSON, err := patch.Apply(tc.objectJSON)
+								nextVersion := "v1.36.0"
+								pool.Spec.Version = &nextVersion
+								warningJSON, err := json.Marshal(pool)
 								if err != nil {
-									t.Fatalf("apply defaulting patch: %v", err)
+									t.Fatal(err)
 								}
-								var defaulted unstructured.Unstructured
-								if err := json.Unmarshal(defaultedJSON, &defaulted); err != nil {
-									t.Fatalf("unmarshal defaulted object: %v", err)
-								}
-								got, found, err := unstructured.NestedFieldNoCopy(defaulted.Object, tt.defaultPath...)
-								if err != nil || !found || !reflect.DeepEqual(got, tt.wantDefault) {
-									t.Fatalf("default at %v = %#v (found %t, error %v), want %#v", tt.defaultPath, got, found, err, tt.wantDefault)
-								}
+								cases = append(cases, admissionCase{name: "version-warning", operation: admissionv1.Update, objectJSON: warningJSON, wantCode: http.StatusOK, wantWarning: true})
+							}
+							for _, tc := range cases {
+								t.Run(tc.name, func(t *testing.T) {
+									request := admissionv1.AdmissionRequest{
+										UID:       types.UID("webhook-registration-test"),
+										Kind:      metav1.GroupVersionKind(gvk),
+										Resource:  metav1.GroupVersionResource{Group: gvk.Group, Version: gvk.Version, Resource: strings.ToLower(gvk.Kind) + "s"},
+										Operation: tc.operation,
+										Object:    runtime.RawExtension{Raw: tc.objectJSON},
+									}
+									if tc.operation == admissionv1.Update {
+										request.OldObject = runtime.RawExtension{Raw: objectJSON}
+									}
+									response := serveAdmissionReview(t, server, path, request)
+									wantAllowed := tc.wantCode == http.StatusOK
+									if response.Allowed != wantAllowed {
+										t.Fatalf("admission allowed = %t, want %t; result: %+v", response.Allowed, wantAllowed, response.Result)
+									}
+									if response.Result == nil || response.Result.Code != tc.wantCode {
+										t.Fatalf("admission result = %+v, want code %d", response.Result, tc.wantCode)
+									}
+									if tc.wantWarning && (len(response.Warnings) != 1 || !strings.Contains(response.Warnings[0], "without changing the imageId")) {
+										t.Fatalf("admission warnings = %v, want existing image/version warning", response.Warnings)
+									}
+									if tc.wantField != "" {
+										if response.Result.Reason != metav1.StatusReasonInvalid || response.Result.Details == nil {
+											t.Fatalf("admission result = %+v, want Invalid status with field details", response.Result)
+										}
+										found := false
+										for _, cause := range response.Result.Details.Causes {
+											if cause.Field == tc.wantField {
+												found = true
+											}
+										}
+										if !found {
+											t.Fatalf("admission causes = %+v, want field %q", response.Result.Details.Causes, tc.wantField)
+										}
+									}
+									if wantAllowed && strings.HasPrefix(path, "/mutate-") {
+										if response.PatchType == nil || *response.PatchType != admissionv1.PatchTypeJSONPatch {
+											t.Fatalf("admission patch type = %v, want JSONPatch", response.PatchType)
+										}
+										var operations []struct {
+											Path string `json:"path"`
+										}
+										if err := json.Unmarshal(response.Patch, &operations); err != nil {
+											t.Fatal(err)
+										}
+										for _, operation := range operations {
+											if !strings.HasPrefix(operation.Path, "/spec") {
+												t.Fatalf("defaulting changed non-spec path %s", operation.Path)
+											}
+										}
+										patch, err := jsonpatch.DecodePatch(response.Patch)
+										if err != nil {
+											t.Fatalf("decode defaulting patch: %v", err)
+										}
+										defaultedJSON, err := patch.Apply(tc.objectJSON)
+										if err != nil {
+											t.Fatalf("apply defaulting patch: %v", err)
+										}
+										second := request
+										second.Object.Raw = defaultedJSON
+										secondResponse := serveAdmissionReview(t, server, path, second)
+										if !secondResponse.Allowed || (len(secondResponse.Patch) != 0 && string(secondResponse.Patch) != "[]") {
+											t.Fatalf("defaulting is not idempotent: %+v", secondResponse)
+										}
+										var defaulted unstructured.Unstructured
+										if err := json.Unmarshal(defaultedJSON, &defaulted); err != nil {
+											t.Fatalf("unmarshal defaulted object: %v", err)
+										}
+										got, found, err := unstructured.NestedFieldNoCopy(defaulted.Object, tt.defaultPath...)
+										if err != nil || !found || !reflect.DeepEqual(got, tt.wantDefault) {
+											t.Fatalf("default at %v = %#v (found %t, error %v), want %#v", tt.defaultPath, got, found, err, tt.wantDefault)
+										}
+									}
+								})
 							}
 						})
 					}
