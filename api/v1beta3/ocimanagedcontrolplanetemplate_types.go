@@ -30,6 +30,7 @@ type OCIManagedControlPlaneTemplateSpec struct {
 // +kubebuilder:resource:path=ocimanagedcontrolplanetemplates,scope=Namespaced,categories=cluster-api
 
 // OCIManagedControlPlaneTemplate is the Schema for the OCIManagedControlPlaneTemplates API.
+// +kubebuilder:storageversion
 type OCIManagedControlPlaneTemplate struct {
 	metav1.TypeMeta   `json:",inline"`
 	metav1.ObjectMeta `json:"metadata,omitempty"`

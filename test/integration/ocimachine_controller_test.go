@@ -262,18 +262,23 @@ func TestOCIMachineLifecycle(t *testing.T) {
 				return count
 			}).WithTimeout(300 * time.Millisecond).WithPolling(50 * time.Millisecond).Should(Equal(inspections))
 
-			// Model a pre-bridge object: real v2 status records completed
-			// provisioning, but has no initialization mirror yet.
-			g.Expect(testEnvironment.GetAPIReader().Get(testContext, ociMachineKey, stored)).To(Succeed())
-			stored.Status.Ready = true
-			stored.Status.V1Beta2 = nil
-			g.Expect(testEnvironment.Status().Update(testContext, stored)).To(Succeed())
+			// Model legacy readiness before its first native reconciliation.
+			// Seed canonical storage directly; the v2 status is now a converted
+			// view and cannot express absence of its synthesized bridge wrapper.
+			native := &infrastructurev1beta3.OCIMachine{}
+			g.Expect(testEnvironment.GetAPIReader().Get(testContext, ociMachineKey, native)).To(Succeed())
+			native.Status.Ready = true
+			native.Status.Initialization.Provisioned = nil
+			native.Status.Conditions = nil
+			g.Expect(testEnvironment.Status().Update(testContext, native)).To(Succeed())
 			g.Eventually(func(g Gomega) {
-				cached := &infrastructurev1beta2.OCIMachine{}
+				cached := &infrastructurev1beta3.OCIMachine{}
 				g.Expect(testEnvironment.Get(testContext, ociMachineKey, cached)).To(Succeed())
 				g.Expect(cached.Status.Ready).To(BeTrue())
-				g.Expect(cached.Status.V1Beta2).To(BeNil())
+				g.Expect(cached.Status.Initialization.Provisioned).To(BeNil())
+				g.Expect(cached.Status.Conditions).To(BeEmpty())
 			}).WithTimeout(5 * time.Second).WithPolling(50 * time.Millisecond).Should(Succeed())
+			g.Expect(testEnvironment.GetAPIReader().Get(testContext, ociMachineKey, stored)).To(Succeed())
 			fakeOCI.compute.setInstanceLifecycleState(*stored.Spec.InstanceId, state)
 			before = stored.DeepCopy()
 			delete(stored.Annotations, clusterv1.PausedAnnotation)

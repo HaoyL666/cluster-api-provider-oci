@@ -38,6 +38,7 @@ import (
 	expv1beta3 "github.com/oracle/cluster-api-provider-oci/exp/api/v1beta3"
 	expcontrollers "github.com/oracle/cluster-api-provider-oci/exp/controllers"
 	testenv "github.com/oracle/cluster-api-provider-oci/internal/test/envtest"
+	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
@@ -47,6 +48,7 @@ import (
 	"k8s.io/klog/v2"
 	clusterv1beta1 "sigs.k8s.io/cluster-api/api/core/v1beta1"
 	clusterv1 "sigs.k8s.io/cluster-api/api/core/v1beta2"
+	"sigs.k8s.io/cluster-api/controllers/crdmigrator"
 	capiconversion "sigs.k8s.io/cluster-api/core/webhooks/conversion"
 	contractutil "sigs.k8s.io/cluster-api/util/contract"
 	ctrl "sigs.k8s.io/controller-runtime"
@@ -112,6 +114,7 @@ func TestMain(m *testing.M) {
 func integrationScheme() *runtime.Scheme {
 	scheme := runtime.NewScheme()
 	utilruntime.Must(clientgoscheme.AddToScheme(scheme))
+	utilruntime.Must(apiextensionsv1.AddToScheme(scheme))
 	utilruntime.Must(infrastructurev1beta1.AddToScheme(scheme))
 	utilruntime.Must(infrastructurev1beta2.AddToScheme(scheme))
 	utilruntime.Must(infrastructurev1beta3.AddToScheme(scheme))
@@ -142,6 +145,16 @@ func setupManager(ctx context.Context, mgr manager.Manager) error {
 		name  string
 		setup func() error
 	}{
+		{
+			name: "CRDMigrator",
+			setup: func() error {
+				return (&crdmigrator.CRDMigrator{
+					Client:    mgr.GetClient(),
+					APIReader: mgr.GetAPIReader(),
+					Config:    controllers.CRDMigratorConfig(true, true),
+				}).SetupWithManager(ctx, mgr, controllerOptions)
+			},
+		},
 		{
 			name: scope.OCIClusterKind,
 			setup: func() error {

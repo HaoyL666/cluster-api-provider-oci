@@ -37,9 +37,9 @@ import (
 	controllerenvtest "sigs.k8s.io/controller-runtime/pkg/envtest"
 )
 
-func TestV1Beta3ServedWithV1Beta2Storage(t *testing.T) {
+func TestV1Beta3StorageWithRetainedAPIs(t *testing.T) {
 	g := NewWithT(t)
-	// The native controller API retains v2 storage, identity, and contract labels.
+	// The native controller API is storage; retained APIs and contract labels stay available.
 	g.Expect(testEnvironment.GetScheme().IsVersionRegistered(next.GroupVersion)).To(BeTrue())
 	extensions, err := apiextensionsclient.NewForConfig(testEnvironment.Config)
 	g.Expect(err).NotTo(HaveOccurred())
@@ -49,7 +49,7 @@ func TestV1Beta3ServedWithV1Beta2Storage(t *testing.T) {
 		g.Expect(err).NotTo(HaveOccurred())
 		g.Expect(crd.Spec.Versions).To(HaveLen(3))
 		g.Expect(crd.Labels["cluster.x-k8s.io/v1beta2"]).To(BeEmpty())
-		g.Expect(crd.Status.StoredVersions).To(Equal([]string{"v1beta2"}))
+		g.Expect(crd.Status.StoredVersions).To(Equal([]string{"v1beta3"}))
 		for _, version := range crd.Spec.Versions {
 			switch version.Name {
 			case "v1beta1":
@@ -57,10 +57,10 @@ func TestV1Beta3ServedWithV1Beta2Storage(t *testing.T) {
 				g.Expect(version.Storage).To(BeFalse())
 			case "v1beta2":
 				g.Expect(version.Served).To(BeTrue())
-				g.Expect(version.Storage).To(BeTrue())
+				g.Expect(version.Storage).To(BeFalse())
 			case "v1beta3":
 				g.Expect(version.Served).To(BeTrue())
-				g.Expect(version.Storage).To(BeFalse())
+				g.Expect(version.Storage).To(BeTrue())
 			default:
 				t.Fatalf("unexpected version %s", version.Name)
 			}
@@ -69,6 +69,7 @@ func TestV1Beta3ServedWithV1Beta2Storage(t *testing.T) {
 	identity, err := extensions.ApiextensionsV1().CustomResourceDefinitions().Get(testContext, "ociclusteridentities."+next.GroupVersion.Group, metav1.GetOptions{})
 	g.Expect(err).NotTo(HaveOccurred())
 	g.Expect(identity.Spec.Versions).To(HaveLen(2))
+	g.Expect(identity.Status.StoredVersions).To(Equal([]string{"v1beta2"}))
 	d, err := discovery.NewDiscoveryClientForConfig(testEnvironment.Config)
 	g.Expect(err).NotTo(HaveOccurred())
 	resources, err := d.ServerResourcesForGroupVersion(next.GroupVersion.String())
@@ -99,7 +100,7 @@ func TestV1Beta3SchemaValidationInIsolatedAPIServer(t *testing.T) {
 		crds = append(crds, copy)
 	}
 	// These single-version copies isolate schema validation from conversion/admission.
-	// The management harness serves all three versions with v2 storage and controllers.
+	// The management harness serves all three versions with native v3 controllers and storage.
 	scheme := runtime.NewScheme()
 	g.Expect(corev1.AddToScheme(scheme)).To(Succeed())
 	g.Expect(next.AddToScheme(scheme)).To(Succeed())

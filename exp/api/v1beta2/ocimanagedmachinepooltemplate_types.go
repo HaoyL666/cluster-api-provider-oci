@@ -28,7 +28,6 @@ type OCIManagedMachinePoolTemplateSpec struct {
 
 // +kubebuilder:object:root=true
 // +kubebuilder:resource:path=ocimanagedmachinepooltemplates,scope=Namespaced,categories=cluster-api
-// +kubebuilder:storageversion
 
 // OCIManagedMachinePoolTemplate is the Schema for the OCIManagedMachinePoolTemplates API.
 type OCIManagedMachinePoolTemplate struct {
@@ -39,7 +38,6 @@ type OCIManagedMachinePoolTemplate struct {
 }
 
 // +kubebuilder:object:root=true
-// +kubebuilder:storageversion
 
 // OCIManagedMachinePoolTemplateList contains a list of OCIManagedMachinePoolTemplate.
 type OCIManagedMachinePoolTemplateList struct {
