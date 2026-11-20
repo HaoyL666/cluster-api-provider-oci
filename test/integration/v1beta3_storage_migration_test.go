@@ -106,7 +106,11 @@ func TestV1Beta3StorageMigration(t *testing.T) {
 			kind := crd.Spec.Names.Kind
 			object := bridgeObject(kind, "v1beta2", namespace, fmt.Sprintf("stored-%d", i))
 			if kind == "OCIManagedControlPlane" {
-				unstructured.RemoveNestedField(object.Object, "spec", "version")
+				if namespace == namespaces[0] {
+					unstructured.RemoveNestedField(object.Object, "spec", "version")
+				} else {
+					g.Expect(unstructured.SetNestedField(object.Object, "1.34.1", "spec", "version")).To(Succeed())
+				}
 			}
 			g.Expect(c.Create(testContext, object)).To(Succeed())
 			if !strings.HasSuffix(kind, "Template") {

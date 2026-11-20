@@ -21,6 +21,7 @@ package integration_test
 import (
 	"strings"
 	"testing"
+	"time"
 
 	. "github.com/onsi/gomega"
 	v3 "github.com/oracle/cluster-api-provider-oci/api/v1beta3"
@@ -83,52 +84,88 @@ func TestV1Beta3AdmissionAcrossServedVersions(t *testing.T) {
 			})
 		}
 		if version != "v1beta3" {
-			t.Run(version+"/existing-optional-control-plane-version", func(t *testing.T) {
-				g := NewWithT(t)
-				object := bridgeObject("OCIManagedControlPlane", version, namespace.Name, "unset-"+version)
-				unstructured.RemoveNestedField(object.Object, "spec", "version")
-				g.Expect(c.Create(testContext, object)).To(Succeed())
-				object.SetLabels(map[string]string{"existing-client": "updated"})
-				g.Expect(c.Update(testContext, object)).To(Succeed())
+			for _, initial := range []struct {
+				name  string
+				value *string
+			}{
+				{"missing", nil},
+				{"unprefixed", ptr.To("1.34.1")},
+				{"invalid", ptr.To("not-a-version")},
+				{"empty", ptr.To("")},
+			} {
+				t.Run(version+"/existing-"+initial.name+"-control-plane-version", func(t *testing.T) {
+					g := NewWithT(t)
+					object := bridgeObject("OCIManagedControlPlane", version, namespace.Name, initial.name+"-"+version)
+					if initial.value == nil {
+						unstructured.RemoveNestedField(object.Object, "spec", "version")
+					} else {
+						g.Expect(unstructured.SetNestedField(object.Object, *initial.value, "spec", "version")).To(Succeed())
+					}
+					g.Expect(c.Create(testContext, object)).To(Succeed())
+					object.SetLabels(map[string]string{"existing-client": "updated"})
+					g.Expect(c.Update(testContext, object)).To(Succeed())
 
-				// Native controllers must still be able to update objects created
-				// through retained APIs which allowed an omitted version.
+					// Native controllers must still be able to update objects created
+					// through retained APIs which allowed these version values.
+					key := client.ObjectKeyFromObject(object)
+					native := &v3.OCIManagedControlPlane{}
+					g.Expect(c.Get(testContext, key, native)).To(Succeed())
+					g.Expect(native.Spec.Version).To(Equal(initial.value))
+					native.Status.Ready = true
+					g.Expect(c.Status().Update(testContext, native)).To(Succeed())
+					g.Expect(c.Get(testContext, key, object)).To(Succeed())
+					ready, _, err := unstructured.NestedBool(object.Object, "status", "ready")
+					g.Expect(err).NotTo(HaveOccurred())
+					g.Expect(ready).To(BeTrue())
+
+					g.Expect(c.Get(testContext, key, native)).To(Succeed())
+					before := native.DeepCopy()
+					native.Finalizers = append(native.Finalizers, v3.ControlPlaneFinalizer)
+					native.Spec.ControlPlaneEndpoint.Host = "198.51.100.20"
+					native.Spec.ControlPlaneEndpoint.Port = 6443
+					g.Expect(c.Patch(testContext, native, client.MergeFrom(before))).To(Succeed())
+					g.Expect(c.Get(testContext, key, native)).To(Succeed())
+					g.Expect(native.Finalizers).To(ContainElement(v3.ControlPlaneFinalizer))
+					g.Expect(native.Spec.ControlPlaneEndpoint.Host).To(Equal("198.51.100.20"))
+					g.Expect(native.Spec.Version).To(Equal(initial.value))
+
+					// Existing values remain usable, but a changed value must be valid.
+					native.Spec.Version = ptr.To("another-invalid-version")
+					g.Expect(apierrors.IsInvalid(c.Update(testContext, native))).To(BeTrue())
+					g.Expect(c.Get(testContext, key, native)).To(Succeed())
+					if initial.value != nil {
+						native.Spec.Version = nil
+						g.Expect(apierrors.IsInvalid(c.Update(testContext, native))).To(BeTrue())
+						g.Expect(c.Get(testContext, key, native)).To(Succeed())
+					}
+					native.Spec.Version = ptr.To("v1.34.1")
+					g.Expect(c.Update(testContext, native)).To(Succeed())
+					g.Expect(c.Get(testContext, key, native)).To(Succeed())
+					native.Spec.Version = nil
+					g.Expect(apierrors.IsInvalid(c.Update(testContext, native))).To(BeTrue())
+					g.Expect(c.Get(testContext, key, native)).To(Succeed())
+					before = native.DeepCopy()
+					native.Finalizers = nil
+					g.Expect(c.Patch(testContext, native, client.MergeFrom(before))).To(Succeed())
+				})
+			}
+			t.Run(version+"/delete-with-legacy-version", func(t *testing.T) {
+				g := NewWithT(t)
+				object := bridgeObject("OCIManagedControlPlane", version, namespace.Name, "delete-"+version)
+				g.Expect(unstructured.SetNestedField(object.Object, "1.34.1", "spec", "version")).To(Succeed())
+				object.SetFinalizers([]string{v3.ControlPlaneFinalizer})
+				g.Expect(c.Create(testContext, object)).To(Succeed())
+				g.Expect(c.Delete(testContext, object)).To(Succeed())
 				key := client.ObjectKeyFromObject(object)
 				native := &v3.OCIManagedControlPlane{}
 				g.Expect(c.Get(testContext, key, native)).To(Succeed())
-				g.Expect(native.Spec.Version).To(BeNil())
-				native.Status.Ready = true
-				g.Expect(c.Status().Update(testContext, native)).To(Succeed())
-				g.Expect(c.Get(testContext, key, object)).To(Succeed())
-				ready, _, err := unstructured.NestedBool(object.Object, "status", "ready")
-				g.Expect(err).NotTo(HaveOccurred())
-				g.Expect(ready).To(BeTrue())
-
-				g.Expect(c.Get(testContext, key, native)).To(Succeed())
+				g.Expect(native.DeletionTimestamp).NotTo(BeNil())
 				before := native.DeepCopy()
-				native.Finalizers = append(native.Finalizers, v3.ControlPlaneFinalizer)
-				native.Spec.ControlPlaneEndpoint.Host = "198.51.100.20"
-				native.Spec.ControlPlaneEndpoint.Port = 6443
-				g.Expect(c.Patch(testContext, native, client.MergeFrom(before))).To(Succeed())
-				g.Expect(c.Get(testContext, key, native)).To(Succeed())
-				g.Expect(native.Finalizers).To(ContainElement(v3.ControlPlaneFinalizer))
-				g.Expect(native.Spec.ControlPlaneEndpoint.Host).To(Equal("198.51.100.20"))
-				g.Expect(native.Spec.Version).To(BeNil())
-
-				// An omitted legacy version can become valid, but cannot become
-				// invalid or be removed again after it has been supplied.
-				native.Spec.Version = ptr.To("not-a-version")
-				g.Expect(apierrors.IsInvalid(c.Update(testContext, native))).To(BeTrue())
-				g.Expect(c.Get(testContext, key, native)).To(Succeed())
-				native.Spec.Version = ptr.To("v1.34.1")
-				g.Expect(c.Update(testContext, native)).To(Succeed())
-				g.Expect(c.Get(testContext, key, native)).To(Succeed())
-				native.Spec.Version = nil
-				g.Expect(apierrors.IsInvalid(c.Update(testContext, native))).To(BeTrue())
-				g.Expect(c.Get(testContext, key, native)).To(Succeed())
-				before = native.DeepCopy()
 				native.Finalizers = nil
 				g.Expect(c.Patch(testContext, native, client.MergeFrom(before))).To(Succeed())
+				g.Eventually(func() bool {
+					return apierrors.IsNotFound(c.Get(testContext, key, native))
+				}).WithTimeout(5 * time.Second).WithPolling(50 * time.Millisecond).Should(BeTrue())
 			})
 		}
 	}
