@@ -23,11 +23,61 @@ import (
 
 	apivalidation "k8s.io/apimachinery/pkg/api/validation"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/util/validation/field"
 	clusterv1beta1 "sigs.k8s.io/cluster-api/api/core/v1beta1"
 	clusterv1 "sigs.k8s.io/cluster-api/api/core/v1beta2"
 	utilconversion "sigs.k8s.io/cluster-api/util/conversion"
 )
+
+// conversionData is a partial hub object in CAPI's standard annotation format.
+// Only fields which cannot round-trip through the typed view belong here.
+type conversionData struct {
+	metav1.TypeMeta   `json:",inline"`
+	metav1.ObjectMeta `json:"metadata,omitempty"`
+	Spec              map[string]interface{} `json:"spec,omitempty"`
+	Status            map[string]interface{} `json:"status,omitempty"`
+}
+
+// StoreData replaces obsolete snapshots with only the remaining lossy fields.
+// Objects fully represented by typed conversions need no preservation annotation.
+func StoreData(to metav1.Object, apiVersion string, spec, status map[string]interface{}) error {
+	delete(to.GetAnnotations(), utilconversion.DataAnnotation)
+	if len(spec) != 0 || len(status) != 0 {
+		snapshot := &conversionData{TypeMeta: metav1.TypeMeta{APIVersion: apiVersion}, Spec: spec, Status: status}
+		if err := utilconversion.MarshalData(snapshot, to); err != nil {
+			return err
+		}
+	}
+	return ValidateAnnotations(to)
+}
+
+// StoreSpecFields supplements the v2 conversion's small status snapshot with
+// explicit spec fields missing from v1. Paths are relative to the hub spec.
+func StoreSpecFields(from, to metav1.Object, apiVersion string, paths ...[]string) error {
+	data, err := runtime.DefaultUnstructuredConverter.ToUnstructured(from)
+	if err != nil {
+		return err
+	}
+	spec := map[string]interface{}{}
+	for _, path := range paths {
+		value, found, err := unstructured.NestedFieldCopy(data, append([]string{"spec"}, path...)...)
+		if err != nil {
+			return err
+		}
+		if found {
+			if err := unstructured.SetNestedField(spec, value, path...); err != nil {
+				return err
+			}
+		}
+	}
+	previous := &conversionData{}
+	if _, err := utilconversion.UnmarshalData(to, previous); err != nil {
+		return err
+	}
+	return StoreData(to, apiVersion, spec, previous.Status)
+}
 
 // HasDataForVersion distinguishes new snapshots from historical v1beta2 payloads.
 // CAPI's standard snapshot includes apiVersion when the source TypeMeta is set.

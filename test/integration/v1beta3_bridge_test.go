@@ -115,7 +115,13 @@ func TestV1Beta3ConversionBridge(t *testing.T) {
 				for _, version := range []string{"v1beta1", "v1beta2"} {
 					oldView := bridgeObject(kind, version, namespace.Name, name)
 					g.Expect(apiClient.Get(testContext, key, oldView)).To(Succeed())
-					oldView.SetAnnotations(map[string]string{clusterv1.PausedAnnotation: "", utilconversion.DataAnnotation: oldView.GetAnnotations()[utilconversion.DataAnnotation], "ordinary": "updated"})
+					annotations := oldView.GetAnnotations()
+					if annotations == nil {
+						annotations = map[string]string{}
+					}
+					annotations[clusterv1.PausedAnnotation] = ""
+					annotations["ordinary"] = "updated"
+					oldView.SetAnnotations(annotations)
 					g.Expect(apiClient.Update(testContext, oldView)).To(Succeed())
 					g.Expect(apiClient.Get(testContext, key, current)).To(Succeed())
 					team, _, err := unstructured.NestedString(current.Object, "spec", "template", "metadata", "labels", "team")
@@ -133,7 +139,7 @@ func TestV1Beta3ConversionBridge(t *testing.T) {
 					unstructured.RemoveNestedField(oldView.Object, "spec", "template", "metadata", "annotations")
 					g.Expect(apiClient.Update(testContext, oldView)).To(Succeed())
 					g.Expect(apiClient.Get(testContext, key, current)).To(Succeed())
-					annotations, _, err := unstructured.NestedStringMap(current.Object, "spec", "template", "metadata", "annotations")
+					annotations, _, err = unstructured.NestedStringMap(current.Object, "spec", "template", "metadata", "annotations")
 					g.Expect(err).NotTo(HaveOccurred())
 					g.Expect(annotations).To(BeEmpty())
 					// The first clearing changes spec; the second is already empty.

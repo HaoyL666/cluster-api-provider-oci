@@ -121,6 +121,18 @@ func TestV1Beta3StorageMigration(t *testing.T) {
 			fixtures = append(fixtures, fixture{kind, client.ObjectKeyFromObject(object), object.GetUID(), object.GetResourceVersion(), object.GetGeneration()})
 		}
 	}
+	// Old managed-field API versions are consulted during migration too. These
+	// objects fit the annotation limit until redundant spec/status snapshots are
+	// added, so cover both retained APIs before changing the storage version.
+	for _, version := range []string{"v1beta1", "v1beta2"} {
+		object := bridgeObject("OCIMachine", version, namespaces[1], "large-"+version)
+		object.SetAnnotations(map[string]string{clusterv1.PausedAnnotation: "", "example.com/note": strings.Repeat("n", 260000)})
+		g.Expect(unstructured.SetNestedStringMap(object.Object, map[string]string{"startup-data": strings.Repeat("x", 4096)}, "spec", "metadata")).To(Succeed())
+		g.Expect(c.Create(testContext, object)).To(Succeed())
+		object.Object["status"] = map[string]interface{}{"ready": true}
+		g.Expect(c.Status().Update(testContext, object)).To(Succeed())
+		fixtures = append(fixtures, fixture{"OCIMachine", client.ObjectKeyFromObject(object), object.GetUID(), object.GetResourceVersion(), object.GetGeneration()})
+	}
 	for _, definition := range newCRDs {
 		stored := &apiextensionsv1.CustomResourceDefinition{}
 		g.Expect(c.Get(testContext, client.ObjectKey{Name: definition.Name}, stored)).To(Succeed())

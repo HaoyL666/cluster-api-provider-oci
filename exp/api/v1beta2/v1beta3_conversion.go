@@ -96,19 +96,21 @@ func Convert_v1beta2_OCIMachinePool_To_v1beta3_OCIMachinePool(in *OCIMachinePool
 	return nil
 }
 
-// Convert_v1beta3_OCIMachinePool_To_v1beta2_OCIMachinePool preserves new API fields with the standard CAPI snapshot.
+// Convert_v1beta3_OCIMachinePool_To_v1beta2_OCIMachinePool preserves only representation details absent from typed v2 fields.
 func Convert_v1beta3_OCIMachinePool_To_v1beta2_OCIMachinePool(in *v1beta3.OCIMachinePool, out *OCIMachinePool, s conversion.Scope) error {
 	if err := autoConvert_v1beta3_OCIMachinePool_To_v1beta2_OCIMachinePool(in, out, s); err != nil {
 		return err
 	}
 	out.ObjectMeta = *in.ObjectMeta.DeepCopy()
-	snapshot := in.DeepCopy()
-	// Typed conversions may receive objects without TypeMeta.
-	snapshot.APIVersion = v1beta3.GroupVersion.String()
-	if err := utilconversion.MarshalData(snapshot, out); err != nil {
-		return err
+	status := map[string]interface{}{}
+	if in.Status.Deprecated != nil && len(out.Status.Conditions) == 0 && out.Status.FailureReason == nil && out.Status.FailureMessage == nil {
+		deprecated := map[string]interface{}{}
+		if in.Status.Deprecated.V1Beta1 != nil {
+			deprecated["v1beta1"] = map[string]interface{}{}
+		}
+		status["deprecated"] = deprecated
 	}
-	return preserve.ValidateAnnotations(out)
+	return preserve.StoreData(out, v1beta3.GroupVersion.String(), nil, status)
 }
 
 // Convert_v1beta2_OCIManagedMachinePoolStatus_To_v1beta3_OCIManagedMachinePoolStatus maps canonical and legacy observations separately.
@@ -185,19 +187,21 @@ func Convert_v1beta2_OCIManagedMachinePool_To_v1beta3_OCIManagedMachinePool(in *
 	return nil
 }
 
-// Convert_v1beta3_OCIManagedMachinePool_To_v1beta2_OCIManagedMachinePool preserves new API fields with the standard CAPI snapshot.
+// Convert_v1beta3_OCIManagedMachinePool_To_v1beta2_OCIManagedMachinePool preserves only representation details absent from typed v2 fields.
 func Convert_v1beta3_OCIManagedMachinePool_To_v1beta2_OCIManagedMachinePool(in *v1beta3.OCIManagedMachinePool, out *OCIManagedMachinePool, s conversion.Scope) error {
 	if err := autoConvert_v1beta3_OCIManagedMachinePool_To_v1beta2_OCIManagedMachinePool(in, out, s); err != nil {
 		return err
 	}
 	out.ObjectMeta = *in.ObjectMeta.DeepCopy()
-	snapshot := in.DeepCopy()
-	// Typed conversions may receive objects without TypeMeta.
-	snapshot.APIVersion = v1beta3.GroupVersion.String()
-	if err := utilconversion.MarshalData(snapshot, out); err != nil {
-		return err
+	status := map[string]interface{}{}
+	if in.Status.Deprecated != nil && len(out.Status.Conditions) == 0 && out.Status.FailureReason == nil && len(out.Status.FailureMessages) == 0 {
+		deprecated := map[string]interface{}{}
+		if in.Status.Deprecated.V1Beta1 != nil {
+			deprecated["v1beta1"] = map[string]interface{}{}
+		}
+		status["deprecated"] = deprecated
 	}
-	return preserve.ValidateAnnotations(out)
+	return preserve.StoreData(out, v1beta3.GroupVersion.String(), nil, status)
 }
 
 // Convert_v1beta2_OCIVirtualMachinePoolStatus_To_v1beta3_OCIVirtualMachinePoolStatus maps canonical and legacy observations separately.
@@ -274,19 +278,21 @@ func Convert_v1beta2_OCIVirtualMachinePool_To_v1beta3_OCIVirtualMachinePool(in *
 	return nil
 }
 
-// Convert_v1beta3_OCIVirtualMachinePool_To_v1beta2_OCIVirtualMachinePool preserves new API fields with the standard CAPI snapshot.
+// Convert_v1beta3_OCIVirtualMachinePool_To_v1beta2_OCIVirtualMachinePool preserves only representation details absent from typed v2 fields.
 func Convert_v1beta3_OCIVirtualMachinePool_To_v1beta2_OCIVirtualMachinePool(in *v1beta3.OCIVirtualMachinePool, out *OCIVirtualMachinePool, s conversion.Scope) error {
 	if err := autoConvert_v1beta3_OCIVirtualMachinePool_To_v1beta2_OCIVirtualMachinePool(in, out, s); err != nil {
 		return err
 	}
 	out.ObjectMeta = *in.ObjectMeta.DeepCopy()
-	snapshot := in.DeepCopy()
-	// Typed conversions may receive objects without TypeMeta.
-	snapshot.APIVersion = v1beta3.GroupVersion.String()
-	if err := utilconversion.MarshalData(snapshot, out); err != nil {
-		return err
+	status := map[string]interface{}{}
+	if in.Status.Deprecated != nil && len(out.Status.Conditions) == 0 && out.Status.FailureReason == nil && len(out.Status.FailureMessages) == 0 {
+		deprecated := map[string]interface{}{}
+		if in.Status.Deprecated.V1Beta1 != nil {
+			deprecated["v1beta1"] = map[string]interface{}{}
+		}
+		status["deprecated"] = deprecated
 	}
-	return preserve.ValidateAnnotations(out)
+	return preserve.StoreData(out, v1beta3.GroupVersion.String(), nil, status)
 }
 
 // Convert_v1beta2_OCIMachinePoolMachineStatus_To_v1beta3_OCIMachinePoolMachineStatus maps canonical and legacy observations separately.
@@ -353,19 +359,21 @@ func Convert_v1beta2_OCIMachinePoolMachine_To_v1beta3_OCIMachinePoolMachine(in *
 	return nil
 }
 
-// Convert_v1beta3_OCIMachinePoolMachine_To_v1beta2_OCIMachinePoolMachine preserves new API fields with the standard CAPI snapshot.
+// Convert_v1beta3_OCIMachinePoolMachine_To_v1beta2_OCIMachinePoolMachine preserves only representation details absent from typed v2 fields.
 func Convert_v1beta3_OCIMachinePoolMachine_To_v1beta2_OCIMachinePoolMachine(in *v1beta3.OCIMachinePoolMachine, out *OCIMachinePoolMachine, s conversion.Scope) error {
 	if err := autoConvert_v1beta3_OCIMachinePoolMachine_To_v1beta2_OCIMachinePoolMachine(in, out, s); err != nil {
 		return err
 	}
 	out.ObjectMeta = *in.ObjectMeta.DeepCopy()
-	snapshot := in.DeepCopy()
-	// Typed conversions may receive objects without TypeMeta.
-	snapshot.APIVersion = v1beta3.GroupVersion.String()
-	if err := utilconversion.MarshalData(snapshot, out); err != nil {
-		return err
+	status := map[string]interface{}{}
+	if in.Status.Deprecated != nil && len(out.Status.Conditions) == 0 {
+		deprecated := map[string]interface{}{}
+		if in.Status.Deprecated.V1Beta1 != nil {
+			deprecated["v1beta1"] = map[string]interface{}{}
+		}
+		status["deprecated"] = deprecated
 	}
-	return preserve.ValidateAnnotations(out)
+	return preserve.StoreData(out, v1beta3.GroupVersion.String(), nil, status)
 }
 
 // Convert_v1beta2_OCIManagedMachinePoolTemplate_To_v1beta3_OCIManagedMachinePoolTemplate converts typed template fields without a preservation snapshot.

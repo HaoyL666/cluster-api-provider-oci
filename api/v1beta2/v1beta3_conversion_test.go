@@ -361,6 +361,10 @@ func TestStandardV1Beta3Preservation(t *testing.T) {
 		}
 		t.Run(fixture.name, func(t *testing.T) {
 			source, oldView, restored := fixture.next(), fixture.old(), fixture.next()
+			// Empty deprecated containers have no corresponding typed legacy
+			// values, so this fixture requires a small preservation snapshot.
+			deprecated := reflect.ValueOf(source).Elem().FieldByName("Status").FieldByName("Deprecated")
+			deprecated.Set(reflect.New(deprecated.Type().Elem()))
 			source.(metav1.Object).SetAnnotations(map[string]string{"ordinary": "retained"})
 			before := source.DeepCopyObject()
 			if err := scheme.Convert(source, oldView, nil); err != nil {
@@ -374,8 +378,8 @@ func TestStandardV1Beta3Preservation(t *testing.T) {
 			if err := json.Unmarshal([]byte(annotations[utilconversion.DataAnnotation]), &snapshot); err != nil {
 				t.Fatal(err)
 			}
-			if string(snapshot["apiVersion"]) != `"infrastructure.cluster.x-k8s.io/v1beta3"` || snapshot["metadata"] != nil {
-				t.Fatal("snapshot has no version or recursively includes metadata")
+			if string(snapshot["apiVersion"]) != `"infrastructure.cluster.x-k8s.io/v1beta3"` || snapshot["metadata"] != nil || snapshot["spec"] != nil {
+				t.Fatal("snapshot has no version or duplicates representable metadata/spec")
 			}
 			oldBefore := oldView.DeepCopyObject()
 			if err := scheme.Convert(oldView, restored, nil); err != nil {
@@ -394,6 +398,41 @@ func TestStandardV1Beta3Preservation(t *testing.T) {
 			source.(metav1.Object).SetAnnotations(map[string]string{"ordinary": strings.Repeat("x", 256*1024)})
 			if err := scheme.Convert(source, oldView, nil); err == nil {
 				t.Fatal("accepted an oversized aggregate annotation payload")
+			}
+		})
+	}
+}
+
+func TestRepresentableStatusDoesNotNeedSnapshot(t *testing.T) {
+	scheme := conversionScheme(t)
+	for _, fixture := range conversionFixtures() {
+		if strings.HasSuffix(fixture.name, "Template") {
+			continue
+		}
+		t.Run(fixture.name, func(t *testing.T) {
+			source, oldView, restored := fixture.next(), fixture.old(), fixture.next()
+			source.(metav1.Object).SetAnnotations(map[string]string{"ordinary": strings.Repeat("a", 120000)})
+			var conditions []metav1.Condition
+			for i := 0; i < 20; i++ {
+				conditions = append(conditions, metav1.Condition{
+					Type: string(rune('A'+i)) + "Ready", Status: metav1.ConditionTrue,
+					Reason: "Ready", Message: strings.Repeat("m", 10000),
+					LastTransitionTime: metav1.NewTime(time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC)),
+				})
+			}
+			source.(interface{ SetConditions([]metav1.Condition) }).SetConditions(conditions)
+			before := canonicalObjectJSON(t, source)
+			if err := scheme.Convert(source, oldView, nil); err != nil {
+				t.Fatal(err)
+			}
+			if _, exists := oldView.(metav1.Object).GetAnnotations()[utilconversion.DataAnnotation]; exists {
+				t.Fatal("typed status was unnecessarily duplicated in an annotation")
+			}
+			if err := scheme.Convert(oldView, restored, nil); err != nil {
+				t.Fatal(err)
+			}
+			if !bytes.Equal(before, canonicalObjectJSON(t, restored)) {
+				t.Fatal("removing the redundant snapshot lost typed status")
 			}
 		})
 	}
