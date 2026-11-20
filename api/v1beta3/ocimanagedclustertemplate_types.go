@@ -30,6 +30,7 @@ type OCIManagedClusterTemplateSpec struct {
 // +kubebuilder:resource:path=ocimanagedclustertemplates,scope=Namespaced,categories=cluster-api
 
 // OCIManagedClusterTemplate is the Schema for the ocimanagedclustertemplates API.
+// +kubebuilder:storageversion
 type OCIManagedClusterTemplate struct {
 	metav1.TypeMeta   `json:",inline"`
 	metav1.ObjectMeta `json:"metadata,omitempty"`

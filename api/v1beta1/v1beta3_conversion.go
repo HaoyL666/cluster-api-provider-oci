@@ -71,8 +71,15 @@ func (dst *OCICluster) ConvertFrom(srcRaw conversion.Hub) error {
 	if err := dst.convertFromV1Beta2(intermediate); err != nil {
 		return err
 	}
-	// The v2 conversion already wrote the v3 snapshot; typed metadata carries it forward.
-	return preserve.ValidateAnnotations(dst)
+	return preserve.StoreSpecFields(source, dst, next.GroupVersion.String(),
+		[]string{"networkSpec", "vcn", "networkSecurityGroup", "skip"},
+		[]string{"networkSpec", "vcn", "natGateway", "skip"},
+		[]string{"networkSpec", "vcn", "serviceGateway", "skip"},
+		[]string{"networkSpec", "vcn", "internetGateway", "skip"},
+		[]string{"networkSpec", "vcn", "routeTable", "skip"},
+		[]string{"networkSpec", "apiServerLoadBalancer", "loadBalancerType"},
+		[]string{"clientOverrides"},
+	)
 }
 
 func (src *OCIClusterList) ConvertTo(dstRaw conversion.Hub) error {
@@ -146,8 +153,15 @@ func (dst *OCIManagedCluster) ConvertFrom(srcRaw conversion.Hub) error {
 	if err := dst.convertFromV1Beta2(intermediate); err != nil {
 		return err
 	}
-	// The v2 conversion already wrote the v3 snapshot; typed metadata carries it forward.
-	return preserve.ValidateAnnotations(dst)
+	return preserve.StoreSpecFields(source, dst, next.GroupVersion.String(),
+		[]string{"networkSpec", "vcn", "networkSecurityGroup", "skip"},
+		[]string{"networkSpec", "vcn", "natGateway", "skip"},
+		[]string{"networkSpec", "vcn", "serviceGateway", "skip"},
+		[]string{"networkSpec", "vcn", "internetGateway", "skip"},
+		[]string{"networkSpec", "vcn", "routeTable", "skip"},
+		[]string{"networkSpec", "apiServerLoadBalancer", "loadBalancerType"},
+		[]string{"hostUrl"},
+	)
 }
 
 func (src *OCIManagedClusterList) ConvertTo(dstRaw conversion.Hub) error {
@@ -218,7 +232,6 @@ func (dst *OCIMachine) ConvertFrom(srcRaw conversion.Hub) error {
 	if err := dst.convertFromV1Beta2(intermediate); err != nil {
 		return err
 	}
-	// The v2 conversion already wrote the v3 snapshot; typed metadata carries it forward.
 	return preserve.ValidateAnnotations(dst)
 }
 
@@ -290,8 +303,12 @@ func (dst *OCIManagedControlPlane) ConvertFrom(srcRaw conversion.Hub) error {
 	if err := dst.convertFromV1Beta2(intermediate); err != nil {
 		return err
 	}
-	// The v2 conversion already wrote the v3 snapshot; typed metadata carries it forward.
-	return preserve.ValidateAnnotations(dst)
+	return preserve.StoreSpecFields(source, dst, next.GroupVersion.String(),
+		[]string{"clusterType"},
+		[]string{"addons"},
+		[]string{"clusterOptions", "openIdConnectDiscovery"},
+		[]string{"clusterOptions", "openIdConnectTokenAuthenticationConfig"},
+	)
 }
 
 func (src *OCIManagedControlPlaneList) ConvertTo(dstRaw conversion.Hub) error {
@@ -360,12 +377,16 @@ func (dst *OCIClusterTemplate) ConvertFrom(srcRaw conversion.Hub) error {
 	if err := dst.convertFromV1Beta2(intermediate); err != nil {
 		return err
 	}
-	snapshot := source.DeepCopy()
-	snapshot.APIVersion = next.GroupVersion.String()
-	if err := utilconversion.MarshalData(snapshot, dst); err != nil {
-		return err
-	}
-	return preserve.ValidateAnnotations(dst)
+	return preserve.StoreSpecFields(source, dst, next.GroupVersion.String(),
+		[]string{"template", "spec", "networkSpec", "vcn", "networkSecurityGroup", "skip"},
+		[]string{"template", "spec", "networkSpec", "vcn", "natGateway", "skip"},
+		[]string{"template", "spec", "networkSpec", "vcn", "serviceGateway", "skip"},
+		[]string{"template", "spec", "networkSpec", "vcn", "internetGateway", "skip"},
+		[]string{"template", "spec", "networkSpec", "vcn", "routeTable", "skip"},
+		[]string{"template", "spec", "networkSpec", "apiServerLoadBalancer", "loadBalancerType"},
+		[]string{"template", "spec", "clientOverrides"},
+		[]string{"template", "spec", "availabilityDomains"},
+	)
 }
 
 func (src *OCIClusterTemplateList) ConvertTo(dstRaw conversion.Hub) error {
@@ -429,11 +450,6 @@ func (dst *OCIMachineTemplate) ConvertFrom(srcRaw conversion.Hub) error {
 		return err
 	}
 	if err := dst.convertFromV1Beta2(intermediate); err != nil {
-		return err
-	}
-	snapshot := source.DeepCopy()
-	snapshot.APIVersion = next.GroupVersion.String()
-	if err := utilconversion.MarshalData(snapshot, dst); err != nil {
 		return err
 	}
 	return preserve.ValidateAnnotations(dst)
@@ -505,12 +521,16 @@ func (dst *OCIManagedClusterTemplate) ConvertFrom(srcRaw conversion.Hub) error {
 	if err := dst.convertFromV1Beta2(intermediate); err != nil {
 		return err
 	}
-	snapshot := source.DeepCopy()
-	snapshot.APIVersion = next.GroupVersion.String()
-	if err := utilconversion.MarshalData(snapshot, dst); err != nil {
-		return err
-	}
-	return preserve.ValidateAnnotations(dst)
+	return preserve.StoreSpecFields(source, dst, next.GroupVersion.String(),
+		[]string{"template", "spec", "networkSpec", "vcn", "networkSecurityGroup", "skip"},
+		[]string{"template", "spec", "networkSpec", "vcn", "natGateway", "skip"},
+		[]string{"template", "spec", "networkSpec", "vcn", "serviceGateway", "skip"},
+		[]string{"template", "spec", "networkSpec", "vcn", "internetGateway", "skip"},
+		[]string{"template", "spec", "networkSpec", "vcn", "routeTable", "skip"},
+		[]string{"template", "spec", "networkSpec", "apiServerLoadBalancer", "loadBalancerType"},
+		[]string{"template", "spec", "hostUrl"},
+		[]string{"template", "spec", "availabilityDomains"},
+	)
 }
 
 func (src *OCIManagedClusterTemplateList) ConvertTo(dstRaw conversion.Hub) error {
@@ -576,12 +596,12 @@ func (dst *OCIManagedControlPlaneTemplate) ConvertFrom(srcRaw conversion.Hub) er
 	if err := dst.convertFromV1Beta2(intermediate); err != nil {
 		return err
 	}
-	snapshot := source.DeepCopy()
-	snapshot.APIVersion = next.GroupVersion.String()
-	if err := utilconversion.MarshalData(snapshot, dst); err != nil {
-		return err
-	}
-	return preserve.ValidateAnnotations(dst)
+	return preserve.StoreSpecFields(source, dst, next.GroupVersion.String(),
+		[]string{"template", "spec", "clusterType"},
+		[]string{"template", "spec", "addons"},
+		[]string{"template", "spec", "clusterOptions", "openIdConnectDiscovery"},
+		[]string{"template", "spec", "clusterOptions", "openIdConnectTokenAuthenticationConfig"},
+	)
 }
 
 func (src *OCIManagedControlPlaneTemplateList) ConvertTo(dstRaw conversion.Hub) error {

@@ -42,7 +42,7 @@ import (
 )
 
 // Exercise all served views with the production admission configuration and
-// v2 controllers/storage, including status and template metadata round trips.
+// retained APIs with native v3 storage, including status and template metadata round trips.
 func TestV1Beta3ConversionBridge(t *testing.T) {
 	g := NewWithT(t)
 	repositoryRoot, err := filepath.Abs(filepath.Join("..", ".."))
@@ -78,11 +78,15 @@ func TestV1Beta3ConversionBridge(t *testing.T) {
 			}
 			if version.Name == "v1beta3" {
 				g.Expect(version.Served).To(BeTrue(), crd.Name)
-				g.Expect(version.Storage).To(BeFalse(), crd.Name)
+				g.Expect(version.Storage).To(BeTrue(), crd.Name)
 				kinds = append(kinds, crd.Spec.Names.Kind)
 			}
 		}
-		g.Expect(storage).To(Equal([]string{"v1beta2"}), crd.Name)
+		if crd.Spec.Names.Kind == "OCIClusterIdentity" {
+			g.Expect(storage).To(Equal([]string{"v1beta2"}), crd.Name)
+		} else {
+			g.Expect(storage).To(Equal([]string{"v1beta3"}), crd.Name)
+		}
 	}
 	g.Expect(definitions).To(Equal(14))
 	g.Expect(kinds).To(HaveLen(13))
@@ -111,7 +115,13 @@ func TestV1Beta3ConversionBridge(t *testing.T) {
 				for _, version := range []string{"v1beta1", "v1beta2"} {
 					oldView := bridgeObject(kind, version, namespace.Name, name)
 					g.Expect(apiClient.Get(testContext, key, oldView)).To(Succeed())
-					oldView.SetAnnotations(map[string]string{clusterv1.PausedAnnotation: "", utilconversion.DataAnnotation: oldView.GetAnnotations()[utilconversion.DataAnnotation], "ordinary": "updated"})
+					annotations := oldView.GetAnnotations()
+					if annotations == nil {
+						annotations = map[string]string{}
+					}
+					annotations[clusterv1.PausedAnnotation] = ""
+					annotations["ordinary"] = "updated"
+					oldView.SetAnnotations(annotations)
 					g.Expect(apiClient.Update(testContext, oldView)).To(Succeed())
 					g.Expect(apiClient.Get(testContext, key, current)).To(Succeed())
 					team, _, err := unstructured.NestedString(current.Object, "spec", "template", "metadata", "labels", "team")
@@ -129,7 +139,7 @@ func TestV1Beta3ConversionBridge(t *testing.T) {
 					unstructured.RemoveNestedField(oldView.Object, "spec", "template", "metadata", "annotations")
 					g.Expect(apiClient.Update(testContext, oldView)).To(Succeed())
 					g.Expect(apiClient.Get(testContext, key, current)).To(Succeed())
-					annotations, _, err := unstructured.NestedStringMap(current.Object, "spec", "template", "metadata", "annotations")
+					annotations, _, err = unstructured.NestedStringMap(current.Object, "spec", "template", "metadata", "annotations")
 					g.Expect(err).NotTo(HaveOccurred())
 					g.Expect(annotations).To(BeEmpty())
 					// The first clearing changes spec; the second is already empty.
@@ -154,8 +164,8 @@ func TestV1Beta3ConversionBridge(t *testing.T) {
 					g.Expect(err).NotTo(HaveOccurred())
 					g.Expect(addon).To(BeEmpty())
 				}
-				// /status discards this metadata write. Initialization and addon state must
-				// therefore survive in typed v2 status rather than the stale snapshot.
+				// /status discards metadata changes; initialization and addon state
+				// must survive independently of the preservation annotation.
 				current.Object["status"] = bridgeStatus(kind, true, "Observed")
 				annotations := current.GetAnnotations()
 				if annotations == nil {

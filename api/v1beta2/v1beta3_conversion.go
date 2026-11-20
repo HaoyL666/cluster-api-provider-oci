@@ -106,19 +106,30 @@ func Convert_v1beta2_OCICluster_To_v1beta3_OCICluster(in *OCICluster, out *v1bet
 	return nil
 }
 
-// Convert_v1beta3_OCICluster_To_v1beta2_OCICluster preserves new API fields with the standard CAPI snapshot.
+// Convert_v1beta3_OCICluster_To_v1beta2_OCICluster preserves only representation details absent from typed v2 fields.
 func Convert_v1beta3_OCICluster_To_v1beta2_OCICluster(in *v1beta3.OCICluster, out *OCICluster, s conversion.Scope) error {
 	if err := autoConvert_v1beta3_OCICluster_To_v1beta2_OCICluster(in, out, s); err != nil {
 		return err
 	}
 	out.ObjectMeta = *in.ObjectMeta.DeepCopy()
-	snapshot := in.DeepCopy()
-	// Typed conversions may receive objects without TypeMeta.
-	snapshot.APIVersion = v1beta3.GroupVersion.String()
-	if err := utilconversion.MarshalData(snapshot, out); err != nil {
-		return err
+	status := map[string]interface{}{}
+	if in.Status.Deprecated != nil && len(out.Status.Conditions) == 0 {
+		deprecated := map[string]interface{}{}
+		if in.Status.Deprecated.V1Beta1 != nil {
+			deprecated["v1beta1"] = map[string]interface{}{}
+		}
+		status["deprecated"] = deprecated
 	}
-	return preserve.ValidateAnnotations(out)
+	var domains []interface{}
+	for _, domain := range in.Status.FailureDomains {
+		if domain.ControlPlane == nil {
+			domains = append(domains, map[string]interface{}{"name": domain.Name})
+		}
+	}
+	if len(domains) != 0 {
+		status["failureDomains"] = domains
+	}
+	return preserve.StoreData(out, v1beta3.GroupVersion.String(), nil, status)
 }
 
 // Convert_v1beta2_OCIManagedClusterStatus_To_v1beta3_OCIManagedClusterStatus maps canonical and legacy observations separately.
@@ -203,19 +214,30 @@ func Convert_v1beta2_OCIManagedCluster_To_v1beta3_OCIManagedCluster(in *OCIManag
 	return nil
 }
 
-// Convert_v1beta3_OCIManagedCluster_To_v1beta2_OCIManagedCluster preserves new API fields with the standard CAPI snapshot.
+// Convert_v1beta3_OCIManagedCluster_To_v1beta2_OCIManagedCluster preserves only representation details absent from typed v2 fields.
 func Convert_v1beta3_OCIManagedCluster_To_v1beta2_OCIManagedCluster(in *v1beta3.OCIManagedCluster, out *OCIManagedCluster, s conversion.Scope) error {
 	if err := autoConvert_v1beta3_OCIManagedCluster_To_v1beta2_OCIManagedCluster(in, out, s); err != nil {
 		return err
 	}
 	out.ObjectMeta = *in.ObjectMeta.DeepCopy()
-	snapshot := in.DeepCopy()
-	// Typed conversions may receive objects without TypeMeta.
-	snapshot.APIVersion = v1beta3.GroupVersion.String()
-	if err := utilconversion.MarshalData(snapshot, out); err != nil {
-		return err
+	status := map[string]interface{}{}
+	if in.Status.Deprecated != nil && len(out.Status.Conditions) == 0 {
+		deprecated := map[string]interface{}{}
+		if in.Status.Deprecated.V1Beta1 != nil {
+			deprecated["v1beta1"] = map[string]interface{}{}
+		}
+		status["deprecated"] = deprecated
 	}
-	return preserve.ValidateAnnotations(out)
+	var domains []interface{}
+	for _, domain := range in.Status.FailureDomains {
+		if domain.ControlPlane == nil {
+			domains = append(domains, map[string]interface{}{"name": domain.Name})
+		}
+	}
+	if len(domains) != 0 {
+		status["failureDomains"] = domains
+	}
+	return preserve.StoreData(out, v1beta3.GroupVersion.String(), nil, status)
 }
 
 // Convert_v1beta2_OCIMachineStatus_To_v1beta3_OCIMachineStatus maps canonical and legacy observations separately.
@@ -294,19 +316,21 @@ func Convert_v1beta2_OCIMachine_To_v1beta3_OCIMachine(in *OCIMachine, out *v1bet
 	return nil
 }
 
-// Convert_v1beta3_OCIMachine_To_v1beta2_OCIMachine preserves new API fields with the standard CAPI snapshot.
+// Convert_v1beta3_OCIMachine_To_v1beta2_OCIMachine preserves only representation details absent from typed v2 fields.
 func Convert_v1beta3_OCIMachine_To_v1beta2_OCIMachine(in *v1beta3.OCIMachine, out *OCIMachine, s conversion.Scope) error {
 	if err := autoConvert_v1beta3_OCIMachine_To_v1beta2_OCIMachine(in, out, s); err != nil {
 		return err
 	}
 	out.ObjectMeta = *in.ObjectMeta.DeepCopy()
-	snapshot := in.DeepCopy()
-	// Typed conversions may receive objects without TypeMeta.
-	snapshot.APIVersion = v1beta3.GroupVersion.String()
-	if err := utilconversion.MarshalData(snapshot, out); err != nil {
-		return err
+	status := map[string]interface{}{}
+	if in.Status.Deprecated != nil && len(out.Status.Conditions) == 0 {
+		deprecated := map[string]interface{}{}
+		if in.Status.Deprecated.V1Beta1 != nil {
+			deprecated["v1beta1"] = map[string]interface{}{}
+		}
+		status["deprecated"] = deprecated
 	}
-	return preserve.ValidateAnnotations(out)
+	return preserve.StoreData(out, v1beta3.GroupVersion.String(), nil, status)
 }
 
 // Convert_v1beta2_OCIManagedControlPlaneStatus_To_v1beta3_OCIManagedControlPlaneStatus maps canonical and legacy observations separately.
@@ -397,19 +421,21 @@ func Convert_v1beta2_OCIManagedControlPlane_To_v1beta3_OCIManagedControlPlane(in
 	return nil
 }
 
-// Convert_v1beta3_OCIManagedControlPlane_To_v1beta2_OCIManagedControlPlane preserves new API fields with the standard CAPI snapshot.
+// Convert_v1beta3_OCIManagedControlPlane_To_v1beta2_OCIManagedControlPlane preserves only representation details absent from typed v2 fields.
 func Convert_v1beta3_OCIManagedControlPlane_To_v1beta2_OCIManagedControlPlane(in *v1beta3.OCIManagedControlPlane, out *OCIManagedControlPlane, s conversion.Scope) error {
 	if err := autoConvert_v1beta3_OCIManagedControlPlane_To_v1beta2_OCIManagedControlPlane(in, out, s); err != nil {
 		return err
 	}
 	out.ObjectMeta = *in.ObjectMeta.DeepCopy()
-	snapshot := in.DeepCopy()
-	// Typed conversions may receive objects without TypeMeta.
-	snapshot.APIVersion = v1beta3.GroupVersion.String()
-	if err := utilconversion.MarshalData(snapshot, out); err != nil {
-		return err
+	status := map[string]interface{}{}
+	if in.Status.Deprecated != nil && len(out.Status.Conditions) == 0 {
+		deprecated := map[string]interface{}{}
+		if in.Status.Deprecated.V1Beta1 != nil {
+			deprecated["v1beta1"] = map[string]interface{}{}
+		}
+		status["deprecated"] = deprecated
 	}
-	return preserve.ValidateAnnotations(out)
+	return preserve.StoreData(out, v1beta3.GroupVersion.String(), nil, status)
 }
 
 // Convert_v1beta2_OCIClusterTemplate_To_v1beta3_OCIClusterTemplate converts typed template fields without a preservation snapshot.

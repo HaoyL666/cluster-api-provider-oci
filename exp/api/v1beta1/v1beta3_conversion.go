@@ -68,7 +68,6 @@ func (dst *OCIMachinePool) ConvertFrom(srcRaw conversion.Hub) error {
 	if err := dst.convertFromV1Beta2(intermediate); err != nil {
 		return err
 	}
-	// The v2 conversion already wrote the v3 snapshot; typed metadata carries it forward.
 	return preserve.ValidateAnnotations(dst)
 }
 
@@ -140,8 +139,9 @@ func (dst *OCIManagedMachinePool) ConvertFrom(srcRaw conversion.Hub) error {
 	if err := dst.convertFromV1Beta2(intermediate); err != nil {
 		return err
 	}
-	// The v2 conversion already wrote the v3 snapshot; typed metadata carries it forward.
-	return preserve.ValidateAnnotations(dst)
+	return preserve.StoreSpecFields(source, dst, next.GroupVersion.String(),
+		[]string{"nodePoolCyclingDetails"},
+	)
 }
 
 func (src *OCIManagedMachinePoolList) ConvertTo(dstRaw conversion.Hub) error {
@@ -212,7 +212,6 @@ func (dst *OCIVirtualMachinePool) ConvertFrom(srcRaw conversion.Hub) error {
 	if err := dst.convertFromV1Beta2(intermediate); err != nil {
 		return err
 	}
-	// The v2 conversion already wrote the v3 snapshot; typed metadata carries it forward.
 	return preserve.ValidateAnnotations(dst)
 }
 
@@ -284,7 +283,6 @@ func (dst *OCIMachinePoolMachine) ConvertFrom(srcRaw conversion.Hub) error {
 	if err := dst.convertFromV1Beta2(intermediate); err != nil {
 		return err
 	}
-	// The v2 conversion already wrote the v3 snapshot; typed metadata carries it forward.
 	return preserve.ValidateAnnotations(dst)
 }
 
@@ -351,12 +349,9 @@ func (dst *OCIManagedMachinePoolTemplate) ConvertFrom(srcRaw conversion.Hub) err
 	if err := dst.convertFromV1Beta2(intermediate); err != nil {
 		return err
 	}
-	snapshot := source.DeepCopy()
-	snapshot.APIVersion = next.GroupVersion.String()
-	if err := utilconversion.MarshalData(snapshot, dst); err != nil {
-		return err
-	}
-	return preserve.ValidateAnnotations(dst)
+	return preserve.StoreSpecFields(source, dst, next.GroupVersion.String(),
+		[]string{"template", "spec", "nodePoolCyclingDetails"},
+	)
 }
 
 func (src *OCIManagedMachinePoolTemplateList) ConvertTo(dstRaw conversion.Hub) error {

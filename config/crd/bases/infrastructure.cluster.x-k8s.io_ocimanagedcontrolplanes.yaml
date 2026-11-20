@@ -717,7 +717,7 @@ spec:
             type: object
         type: object
     served: true
-    storage: true
+    storage: false
     subresources:
       status: {}
   - name: v1beta3
@@ -1149,6 +1149,6 @@ spec:
             && has(oldSelf.value().spec.version) && has(self.spec) && has(self.spec.version)
             && self.spec.version == oldSelf.value().spec.version)))
     served: true
-    storage: false
+    storage: true
     subresources:
       status: {}

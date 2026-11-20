@@ -306,6 +306,7 @@ type AddonError struct {
 // Require a valid version for new v3 objects, while allowing unchanged values from
 // retained APIs so controllers can update their status, finalizers, and endpoints.
 // +kubebuilder:validation:XValidation:rule="(has(self.spec) && has(self.spec.version) && self.spec.version.matches('^v(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)(-((0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)([.](0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*))*))?([+][0-9a-zA-Z-]+([.][0-9a-zA-Z-]+)*)?$')) || (oldSelf.hasValue() && (((!has(oldSelf.value().spec) || !has(oldSelf.value().spec.version)) && (!has(self.spec) || !has(self.spec.version))) || (has(oldSelf.value().spec) && has(oldSelf.value().spec.version) && has(self.spec) && has(self.spec.version) && self.spec.version == oldSelf.value().spec.version)))",optionalOldSelf=true,message="spec.version must be a v-prefixed semantic version"
+// +kubebuilder:storageversion
 type OCIManagedControlPlane struct {
 	metav1.TypeMeta   `json:",inline"`
 	metav1.ObjectMeta `json:"metadata,omitempty"`
