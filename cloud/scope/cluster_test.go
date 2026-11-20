@@ -340,7 +340,7 @@ func (o matcherCustomizer) Matches(x interface{}) bool {
 
 func (o *matcherCustomizer) String() string {
 	if o.err == nil {
-
+		return "is as expected"
 	}
 	return o.err.Error()
 }

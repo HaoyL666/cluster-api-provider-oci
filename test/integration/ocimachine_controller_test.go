@@ -25,6 +25,7 @@ import (
 
 	. "github.com/onsi/gomega"
 	infrastructurev1beta2 "github.com/oracle/cluster-api-provider-oci/api/v1beta2"
+	infrastructurev1beta3 "github.com/oracle/cluster-api-provider-oci/api/v1beta3"
 	"github.com/oracle/cluster-api-provider-oci/cloud/scope"
 	"github.com/oracle/oci-go-sdk/v65/common"
 	"github.com/oracle/oci-go-sdk/v65/core"
@@ -236,17 +237,26 @@ func TestOCIMachineLifecycle(t *testing.T) {
 			g := NewWithT(t)
 			stored := &infrastructurev1beta2.OCIMachine{}
 			g.Expect(testEnvironment.GetAPIReader().Get(testContext, ociMachineKey, stored)).To(Succeed())
+			before := stored.DeepCopy()
 			if stored.Annotations == nil {
 				stored.Annotations = map[string]string{}
 			}
 			stored.Annotations[clusterv1.PausedAnnotation] = ""
-			g.Expect(testEnvironment.Update(testContext, stored)).To(Succeed())
+			g.Expect(testEnvironment.Patch(testContext, stored, client.MergeFrom(before))).To(Succeed())
 			g.Eventually(func(g Gomega) {
-				cached := &infrastructurev1beta2.OCIMachine{}
+				cached := &infrastructurev1beta3.OCIMachine{}
 				g.Expect(testEnvironment.Get(testContext, ociMachineKey, cached)).To(Succeed())
 				g.Expect(cached.Annotations).To(HaveKey(clusterv1.PausedAnnotation))
 			}).WithTimeout(5 * time.Second).WithPolling(50 * time.Millisecond).Should(Succeed())
 			_, _, inspections := fakeOCI.compute.counts()
+			// Observing pause does not cancel reconciliation already in progress.
+			g.Eventually(func() bool {
+				_, _, current := fakeOCI.compute.counts()
+				unchanged := current == inspections
+				inspections = current
+				return unchanged
+			}).WithTimeout(5 * time.Second).WithPolling(50 * time.Millisecond).
+				MustPassRepeatedly(7).Should(BeTrue())
 			g.Consistently(func() int {
 				_, _, count := fakeOCI.compute.counts()
 				return count
@@ -265,8 +275,9 @@ func TestOCIMachineLifecycle(t *testing.T) {
 				g.Expect(cached.Status.V1Beta2).To(BeNil())
 			}).WithTimeout(5 * time.Second).WithPolling(50 * time.Millisecond).Should(Succeed())
 			fakeOCI.compute.setInstanceLifecycleState(*stored.Spec.InstanceId, state)
+			before = stored.DeepCopy()
 			delete(stored.Annotations, clusterv1.PausedAnnotation)
-			g.Expect(testEnvironment.Update(testContext, stored)).To(Succeed())
+			g.Expect(testEnvironment.Patch(testContext, stored, client.MergeFrom(before))).To(Succeed())
 			g.Eventually(func(g Gomega) {
 				g.Expect(testEnvironment.GetAPIReader().Get(testContext, ociMachineKey, stored)).To(Succeed())
 				g.Expect(stored.Status.Ready).To(BeFalse())
@@ -277,11 +288,12 @@ func TestOCIMachineLifecycle(t *testing.T) {
 			g.Expect(stored.Status.V1Beta2.Initialization.Provisioned).To(Equal(common.Bool(true)))
 
 			fakeOCI.compute.setInstanceLifecycleState(*stored.Spec.InstanceId, core.InstanceLifecycleStateRunning)
+			before = stored.DeepCopy()
 			if stored.Annotations == nil {
 				stored.Annotations = map[string]string{}
 			}
 			stored.Annotations["integration-test/reconcile"] = time.Now().UTC().Format(time.RFC3339Nano)
-			g.Expect(testEnvironment.Update(testContext, stored)).To(Succeed())
+			g.Expect(testEnvironment.Patch(testContext, stored, client.MergeFrom(before))).To(Succeed())
 			g.Eventually(func(g Gomega) {
 				g.Expect(testEnvironment.GetAPIReader().Get(testContext, ociMachineKey, stored)).To(Succeed())
 				g.Expect(stored.Status.Ready).To(BeTrue())
