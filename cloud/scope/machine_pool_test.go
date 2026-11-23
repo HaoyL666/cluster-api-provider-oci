@@ -37,7 +37,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	clusterv1 "sigs.k8s.io/cluster-api/api/core/v1beta2"
-	v1beta1conditions "sigs.k8s.io/cluster-api/util/deprecated/v1beta1/conditions"
+	v1beta1conditions "sigs.k8s.io/cluster-api/util/conditions/deprecated/v1beta1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
@@ -169,10 +169,10 @@ func TestInstanceConfigCreate(t *testing.T) {
 		g := NewWithT(t)
 		defer teardown(t, g)
 		setup(t, g)
-		ms.OCIMachinePool.Spec.InstanceConfiguration = infrav2exp.InstanceConfiguration{
+		ms.OCIMachinePool.Spec.InstanceConfiguration = infrav3exp.InstanceConfiguration{
 			Shape:                   common.String("test-shape"),
 			InstanceConfigurationId: common.String("test"),
-			ShapeConfig:             &infrav2exp.ShapeConfig{Ocpus: common.String(""), Vcpus: common.Int(0)},
+			ShapeConfig:             &infrav3exp.ShapeConfig{Ocpus: common.String(""), Vcpus: common.Int(0)},
 		}
 		computeManagementClient.EXPECT().GetInstanceConfiguration(gomock.Any(), gomock.Any()).
 			Return(core.GetInstanceConfigurationResponse{InstanceConfiguration: core.InstanceConfiguration{Id: common.String("test")}}, nil)
@@ -180,10 +180,10 @@ func TestInstanceConfigCreate(t *testing.T) {
 
 		err := ms.ReconcileInstanceConfiguration(context.Background(), nil)
 		g.Expect(err).To(MatchError("ocpus and vcpus are mutually exclusive; specify at most one"))
-		condition := v1beta1conditions.Get(ms.OCIMachinePool, infrav2exp.LaunchTemplateReadyCondition)
+		condition := v1beta1conditions.Get(ms.OCIMachinePool, infrav3exp.LaunchTemplateReadyCondition)
 		g.Expect(condition).NotTo(BeNil())
 		g.Expect(condition.Status).To(Equal(corev1.ConditionFalse))
-		g.Expect(condition.Reason).To(Equal(infrav2exp.LaunchTemplateCreateFailedReason))
+		g.Expect(condition.Reason).To(Equal(infrav3exp.LaunchTemplateCreateFailedReason))
 		g.Expect(condition.Message).To(Equal(err.Error()))
 	})
 
@@ -1380,7 +1380,7 @@ func TestBackfillAnnotations_Upgrade(t *testing.T) {
 			t.Run(tc.name, func(t *testing.T) {
 				g := NewWithT(t)
 				ms, computeMgmt := buildScope(t)
-				shape := &infrav2exp.ShapeConfig{}
+				shape := &infrav3exp.ShapeConfig{}
 				switch tc.desired {
 				case "ocpus":
 					shape.Ocpus = common.String("1")
@@ -1393,7 +1393,7 @@ func TestBackfillAnnotations_Upgrade(t *testing.T) {
 				if tc.omitShape {
 					shape = nil
 				}
-				ms.OCIMachinePool.Spec.InstanceConfiguration = infrav2exp.InstanceConfiguration{
+				ms.OCIMachinePool.Spec.InstanceConfiguration = infrav3exp.InstanceConfiguration{
 					Shape: common.String("test-shape"), InstanceConfigurationId: common.String("test"), ShapeConfig: shape,
 				}
 				ms.OCIMachinePool.Annotations = map[string]string{
@@ -1424,7 +1424,7 @@ func TestBackfillAnnotations_Upgrade(t *testing.T) {
 						g.Expect(ms.ReconcileInstanceConfiguration(context.Background(), nil)).To(MatchError("create failed"))
 						g.Expect(ms.OCIMachinePool.Annotations[InstanceConfigurationCPUModeAnnotation]).To(Equal(tc.previous))
 						g.Expect(ms.PatchObject(context.Background())).To(Succeed())
-						persisted := &infrav2exp.OCIMachinePool{}
+						persisted := &infrav3exp.OCIMachinePool{}
 						g.Expect(ms.Client.Get(context.Background(), client.ObjectKeyFromObject(ms.OCIMachinePool), persisted)).To(Succeed())
 						g.Expect(persisted.Annotations[InstanceConfigurationCPUModeAnnotation]).To(Equal(tc.previous))
 						retry, err := NewMachinePoolScope(MachinePoolScopeParams{
@@ -1456,7 +1456,7 @@ func TestBackfillAnnotations_Upgrade(t *testing.T) {
 						}
 					}
 				}
-				stored := &infrav2exp.OCIMachinePool{}
+				stored := &infrav3exp.OCIMachinePool{}
 				g.Expect(ms.Client.Get(context.Background(), client.ObjectKeyFromObject(ms.OCIMachinePool), stored)).To(Succeed())
 				g.Expect(stored.Annotations[InstanceConfigurationCPUModeAnnotation]).To(Equal(tc.desired))
 				wantID := "test"
@@ -2989,27 +2989,27 @@ func TestSyncReplicasFromInstancePool(t *testing.T) {
 func TestBuildInstanceConfigurationShapeConfigCPUs(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
-		spec    *infrav2exp.ShapeConfig
+		spec    *infrav3exp.ShapeConfig
 		want    core.InstanceConfigurationLaunchInstanceShapeConfigDetails
 		wantErr string
 	}{
 		{name: "absent"},
-		{name: "empty", spec: &infrav2exp.ShapeConfig{}},
-		{name: "ocpus", spec: &infrav2exp.ShapeConfig{Ocpus: common.String("1.5")}, want: core.InstanceConfigurationLaunchInstanceShapeConfigDetails{Ocpus: common.Float32(1.5)}},
-		{name: "vcpus", spec: &infrav2exp.ShapeConfig{Vcpus: common.Int(2)}, want: core.InstanceConfigurationLaunchInstanceShapeConfigDetails{Vcpus: common.Int(2)}},
-		{name: "four vcpus", spec: &infrav2exp.ShapeConfig{Vcpus: common.Int(4)}, want: core.InstanceConfigurationLaunchInstanceShapeConfigDetails{Vcpus: common.Int(4)}},
-		{name: "zero vcpus", spec: &infrav2exp.ShapeConfig{Vcpus: common.Int(0)}, wantErr: "vcpus must be a positive multiple of 2"},
-		{name: "negative even vcpus", spec: &infrav2exp.ShapeConfig{Vcpus: common.Int(-2)}, wantErr: "vcpus must be a positive multiple of 2"},
-		{name: "negative odd vcpus", spec: &infrav2exp.ShapeConfig{Vcpus: common.Int(-1)}, wantErr: "vcpus must be a positive multiple of 2"},
-		{name: "one vcpu", spec: &infrav2exp.ShapeConfig{Vcpus: common.Int(1)}, wantErr: "vcpus must be a positive multiple of 2"},
-		{name: "three vcpus", spec: &infrav2exp.ShapeConfig{Vcpus: common.Int(3)}, wantErr: "vcpus must be a positive multiple of 2"},
-		{name: "both", spec: &infrav2exp.ShapeConfig{Ocpus: common.String("1"), Vcpus: common.Int(2)}, wantErr: "ocpus and vcpus are mutually exclusive; specify at most one"},
-		{name: "both with empty ocpus and zero vcpus", spec: &infrav2exp.ShapeConfig{Ocpus: common.String(""), Vcpus: common.Int(0)}, wantErr: "ocpus and vcpus are mutually exclusive; specify at most one"},
-		{name: "invalid ocpus only", spec: &infrav2exp.ShapeConfig{Ocpus: common.String("")}, wantErr: "ocpus provided  is not a valid floating point"},
+		{name: "empty", spec: &infrav3exp.ShapeConfig{}},
+		{name: "ocpus", spec: &infrav3exp.ShapeConfig{Ocpus: common.String("1.5")}, want: core.InstanceConfigurationLaunchInstanceShapeConfigDetails{Ocpus: common.Float32(1.5)}},
+		{name: "vcpus", spec: &infrav3exp.ShapeConfig{Vcpus: common.Int(2)}, want: core.InstanceConfigurationLaunchInstanceShapeConfigDetails{Vcpus: common.Int(2)}},
+		{name: "four vcpus", spec: &infrav3exp.ShapeConfig{Vcpus: common.Int(4)}, want: core.InstanceConfigurationLaunchInstanceShapeConfigDetails{Vcpus: common.Int(4)}},
+		{name: "zero vcpus", spec: &infrav3exp.ShapeConfig{Vcpus: common.Int(0)}, wantErr: "vcpus must be a positive multiple of 2"},
+		{name: "negative even vcpus", spec: &infrav3exp.ShapeConfig{Vcpus: common.Int(-2)}, wantErr: "vcpus must be a positive multiple of 2"},
+		{name: "negative odd vcpus", spec: &infrav3exp.ShapeConfig{Vcpus: common.Int(-1)}, wantErr: "vcpus must be a positive multiple of 2"},
+		{name: "one vcpu", spec: &infrav3exp.ShapeConfig{Vcpus: common.Int(1)}, wantErr: "vcpus must be a positive multiple of 2"},
+		{name: "three vcpus", spec: &infrav3exp.ShapeConfig{Vcpus: common.Int(3)}, wantErr: "vcpus must be a positive multiple of 2"},
+		{name: "both", spec: &infrav3exp.ShapeConfig{Ocpus: common.String("1"), Vcpus: common.Int(2)}, wantErr: "ocpus and vcpus are mutually exclusive; specify at most one"},
+		{name: "both with empty ocpus and zero vcpus", spec: &infrav3exp.ShapeConfig{Ocpus: common.String(""), Vcpus: common.Int(0)}, wantErr: "ocpus and vcpus are mutually exclusive; specify at most one"},
+		{name: "invalid ocpus only", spec: &infrav3exp.ShapeConfig{Ocpus: common.String("")}, wantErr: "ocpus provided  is not a valid floating point"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			g := NewWithT(t)
-			ms := &MachinePoolScope{OCIMachinePool: &infrav2exp.OCIMachinePool{Spec: infrav2exp.OCIMachinePoolSpec{InstanceConfiguration: infrav2exp.InstanceConfiguration{ShapeConfig: tc.spec}}}}
+			ms := &MachinePoolScope{OCIMachinePool: &infrav3exp.OCIMachinePool{Spec: infrav3exp.OCIMachinePoolSpec{InstanceConfiguration: infrav3exp.InstanceConfiguration{ShapeConfig: tc.spec}}}}
 			got, err := ms.buildInstanceConfigurationShapeConfig()
 			if tc.wantErr != "" {
 				g.Expect(err).To(MatchError(tc.wantErr))

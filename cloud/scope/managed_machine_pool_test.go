@@ -907,7 +907,7 @@ func TestManagedMachinePoolCreate(t *testing.T) {
 			errorExpected: true,
 			matchError:    errors.New("node pool ws not created with the request, please create a support ticket with opc-request-id request-id"),
 			testSpecificSetup: func(ms *ManagedMachinePoolScope, okeClient *mock_containerengine.MockClient) {
-				ms.OCIManagedMachinePool.Spec.NodeSourceViaImage = &infrav2exp.NodeSourceViaImage{ImageId: common.String("image-id")}
+				ms.OCIManagedMachinePool.Spec.NodeSourceViaImage = &infrav3exp.NodeSourceViaImage{ImageId: common.String("image-id")}
 				okeClient.EXPECT().CreateNodePool(gomock.Any(), gomock.Any()).
 					Return(oke.CreateNodePoolResponse{OpcWorkRequestId: common.String("work-request-id")}, nil)
 				okeClient.EXPECT().GetWorkRequest(gomock.Any(), gomock.Eq(oke.GetWorkRequestRequest{
@@ -927,7 +927,7 @@ func TestManagedMachinePoolCreate(t *testing.T) {
 			errorExpected: true,
 			matchError:    errors.New("node pool ws not created with the request, please create a support ticket with opc-request-id "),
 			testSpecificSetup: func(ms *ManagedMachinePoolScope, okeClient *mock_containerengine.MockClient) {
-				ms.OCIManagedMachinePool.Spec.NodeSourceViaImage = &infrav2exp.NodeSourceViaImage{ImageId: common.String("image-id")}
+				ms.OCIManagedMachinePool.Spec.NodeSourceViaImage = &infrav3exp.NodeSourceViaImage{ImageId: common.String("image-id")}
 				okeClient.EXPECT().CreateNodePool(gomock.Any(), gomock.Any()).
 					Return(oke.CreateNodePoolResponse{OpcWorkRequestId: common.String("work-request-id")}, nil)
 				okeClient.EXPECT().GetWorkRequest(gomock.Any(), gomock.Eq(oke.GetWorkRequestRequest{

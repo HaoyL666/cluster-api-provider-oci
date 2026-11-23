@@ -18,7 +18,7 @@ package v1beta3
 
 import (
 	legacy "sigs.k8s.io/cluster-api/api/core/v1beta2"
-	"sigs.k8s.io/cluster-api/errors"
+	"sigs.k8s.io/cluster-api/api/deprecated/errors"
 )
 
 // OCIMachinePoolInitializationStatus records completed initialization for this resource.
