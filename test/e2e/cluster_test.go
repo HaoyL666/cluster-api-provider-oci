@@ -47,6 +47,7 @@ import (
 	"sigs.k8s.io/cluster-api/test/framework/clusterctl"
 	"sigs.k8s.io/cluster-api/util"
 	v1beta1patch "sigs.k8s.io/cluster-api/util/deprecated/v1beta1/patch"
+	"sigs.k8s.io/cluster-api/util/patch"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -133,6 +134,7 @@ var _ = Describe("Workload cluster creation", func() {
 			WaitForControlPlaneIntervals: e2eConfig.GetIntervals(specName, "wait-control-plane"),
 			WaitForMachineDeployments:    e2eConfig.GetIntervals(specName, "wait-worker-nodes"),
 		}, result)
+		waitForInfraProvisioned(ctx, bootstrapClusterProxy.GetClient(), result.Cluster, 2, e2eConfig.GetIntervals(specName, "wait-worker-nodes")...)
 	})
 
 	It("Default CNI - With 3 control plane nodes spread across failure domains [PRBlocking]", func() {
@@ -815,7 +817,7 @@ var _ = Describe("Workload cluster creation", func() {
 			Namespace:   namespace.Name,
 			ClusterName: clusterName,
 		})
-		patchHelper, err := v1beta1patch.NewHelper(controlPlane, bootstrapClusterProxy.GetClient())
+		patchHelper, err := patch.NewHelper(controlPlane, bootstrapClusterProxy.GetClient())
 		Expect(err).ToNot(HaveOccurred())
 		controlPlane.Spec.MachineTemplate.Spec.InfrastructureRef.Name = newCPMachineTemplateName
 		controlPlane.Spec.Version = upgradeVersion

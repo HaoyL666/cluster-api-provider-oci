@@ -46,6 +46,7 @@ import (
 	"sigs.k8s.io/cluster-api/test/framework/clusterctl"
 	"sigs.k8s.io/cluster-api/util"
 	v1beta1patch "sigs.k8s.io/cluster-api/util/deprecated/v1beta1/patch"
+	"sigs.k8s.io/cluster-api/util/patch"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/kind/pkg/errors"
 )
@@ -161,6 +162,7 @@ var _ = Describe("Managed Workload cluster creation", func() {
 		}
 
 		clusterctl.ApplyClusterTemplateAndWait(ctx, input, result)
+		waitForManagedControlPlaneAvailable(ctx, bootstrapClusterProxy.GetClient(), result.Cluster, input.WaitForControlPlaneIntervals...)
 
 		validateMachinePoolMachines(ctx, result.Cluster, bootstrapClusterProxy, result.MachinePools)
 
@@ -433,7 +435,7 @@ func updateMachinePoolVersion(ctx context.Context, cluster *clusterv1.Cluster, c
 	Expect(machinePool).NotTo(BeNil())
 	managedKubernetesUpgradeVersion := e2eConfig.MustGetVariable(ManagedKubernetesUpgradeVersion)
 
-	patchHelper, err := v1beta1patch.NewHelper(machinePool, lister)
+	patchHelper, err := patch.NewHelper(machinePool, lister)
 	Expect(err).ToNot(HaveOccurred())
 	Expect(e2eConfig.Variables).To(HaveKey(ManagedKubernetesUpgradeVersion), "Missing %s variable in the config", ManagedKubernetesUpgradeVersion)
 	Log(fmt.Sprintf("Upgrade test is starting, upgrade version is %s", managedKubernetesUpgradeVersion))
@@ -443,13 +445,13 @@ func updateMachinePoolVersion(ctx context.Context, cluster *clusterv1.Cluster, c
 	ociMachinePool := &infrav2exp.OCIManagedMachinePool{}
 	err = lister.Get(ctx, client.ObjectKey{Name: machinePool.Name, Namespace: cluster.Namespace}, ociMachinePool)
 	Expect(err).To(BeNil())
-	patchHelper, err = v1beta1patch.NewHelper(ociMachinePool, lister)
+	ociPoolPatchHelper, err := v1beta1patch.NewHelper(ociMachinePool, lister)
+	Expect(err).ToNot(HaveOccurred())
 	// to update a node pool, set the version and set the current image to nil so that CAPOCI will
 	// automatically lookup a new version
 	ociMachinePool.Spec.Version = &managedKubernetesUpgradeVersion
 	ociMachinePool.Spec.NodeSourceViaImage.ImageId = nil
-	Expect(err).ToNot(HaveOccurred())
-	Expect(patchHelper.Patch(ctx, ociMachinePool)).To(Succeed())
+	Expect(ociPoolPatchHelper.Patch(ctx, ociMachinePool)).To(Succeed())
 
 	Log("Upgrade test is starting")
 

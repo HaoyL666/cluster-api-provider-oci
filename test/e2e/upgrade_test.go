@@ -36,7 +36,7 @@ import (
 	"sigs.k8s.io/cluster-api/test/framework"
 	"sigs.k8s.io/cluster-api/test/framework/clusterctl"
 	"sigs.k8s.io/cluster-api/util"
-	v1beta1patch "sigs.k8s.io/cluster-api/util/deprecated/v1beta1/patch"
+	"sigs.k8s.io/cluster-api/util/patch"
 )
 
 var _ = Describe("Cluster Upgrade Tests", func() {
@@ -133,7 +133,7 @@ var _ = Describe("Cluster Upgrade Tests", func() {
 			Namespace:   namespace.Name,
 			ClusterName: clusterName,
 		})
-		patchHelper, err := v1beta1patch.NewHelper(controlPlane, bootstrapClusterProxy.GetClient())
+		patchHelper, err := patch.NewHelper(controlPlane, bootstrapClusterProxy.GetClient())
 
 		upgradeVersion := e2eConfig.MustGetVariable(capi_e2e.KubernetesVersionUpgradeTo)
 		controlPlane.Spec.MachineTemplate.Spec.InfrastructureRef.Name = newCPMachineTemplateName
@@ -153,7 +153,7 @@ var _ = Describe("Cluster Upgrade Tests", func() {
 		Expect(err).NotTo(HaveOccurred())
 		for _, deployment := range result.MachineDeployments {
 			Log(fmt.Sprintf("Patching the new kubernetes version to Machine Deployment %s/%s", deployment.Namespace, deployment.Name))
-			patchHelper, err := v1beta1patch.NewHelper(deployment, bootstrapClusterProxy.GetClient())
+			patchHelper, err := patch.NewHelper(deployment, bootstrapClusterProxy.GetClient())
 			Expect(err).ToNot(HaveOccurred())
 
 			newWorkerMachineTemplateName := fmt.Sprintf("%s-upgraded", deployment.Name)
