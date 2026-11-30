@@ -134,6 +134,7 @@ var _ = Describe("Workload cluster creation", func() {
 			WaitForControlPlaneIntervals: e2eConfig.GetIntervals(specName, "wait-control-plane"),
 			WaitForMachineDeployments:    e2eConfig.GetIntervals(specName, "wait-worker-nodes"),
 		}, result)
+		waitForInfraProvisioned(ctx, bootstrapClusterProxy.GetClient(), result.Cluster, 2, e2eConfig.GetIntervals(specName, "wait-worker-nodes")...)
 	})
 
 	It("Default CNI - With 3 control plane nodes spread across failure domains [PRBlocking]", func() {

@@ -162,6 +162,7 @@ var _ = Describe("Managed Workload cluster creation", func() {
 		}
 
 		clusterctl.ApplyClusterTemplateAndWait(ctx, input, result)
+		waitForManagedControlPlaneAvailable(ctx, bootstrapClusterProxy.GetClient(), result.Cluster, input.WaitForControlPlaneIntervals...)
 
 		validateMachinePoolMachines(ctx, result.Cluster, bootstrapClusterProxy, result.MachinePools)
 
