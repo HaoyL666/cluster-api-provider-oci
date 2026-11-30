@@ -106,7 +106,6 @@ var _ = Describe("CAPOCI provider upgrade", func() {
 				ControlPlaneMachineCount: ptr.To[int64](1),
 				WorkerMachineCount:       ptr.To[int64](1),
 			},
-			CNIManifestPath:              config.MustGetVariable(capi_e2e.CNIPath),
 			WaitForClusterIntervals:      config.GetIntervals(spec, "wait-cluster"),
 			WaitForControlPlaneIntervals: config.GetIntervals(spec, "wait-control-plane"),
 			WaitForMachineDeployments:    workers,
