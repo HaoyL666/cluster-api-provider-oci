@@ -17,7 +17,7 @@ trap 'git -C "$root" worktree remove --force "$worktree"' EXIT
 kustomize=${CAPI_KUSTOMIZE_PATH:-"$root/hack/tools/bin/kustomize"}
 
 # Set the image in the baseline manifest using the baseline's build target.
-make -C "$worktree" docker-build CONTROLLER_IMG=capoci-e2e-bridge ARCH="$arch" TAG="$revision" PULL_POLICY=IfNotPresent
+make -C "$worktree" docker-build CONTROLLER_IMG=docker.io/library/capoci-e2e-bridge ARCH="$arch" TAG="$revision" PULL_POLICY=IfNotPresent
 "$kustomize" build "$worktree/config/default" > "$output/components.yaml"
 "$kustomize" build "$worktree/test/e2e/data/infrastructure-oci/v1beta2/cluster-template" --load-restrictor LoadRestrictionsNone > "$output/cluster-template.yaml"
 cp "$worktree/test/e2e/data/infrastructure-oci/v1beta1/metadata.yaml" "$output/metadata.yaml"
