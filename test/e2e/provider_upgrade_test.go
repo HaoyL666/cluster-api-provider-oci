@@ -163,7 +163,7 @@ func providerUpgradeRepository(ctx context.Context, name string) (*clusterctl.E2
 	build.Stdout, build.Stderr = GinkgoWriter, GinkgoWriter
 	Expect(build.Run()).To(Succeed(), "staging the Stage 1 provider")
 	config := e2eConfig.DeepCopy()
-	config.Images = append(config.Images, clusterctl.ContainerImage{Name: "docker.io/library/capoci-e2e-bridge-" + arch + ":" + bridgeRevision, LoadBehavior: clusterctl.MustLoadImage})
+	config.Images = append(config.Images, clusterctl.ContainerImage{Name: "localhost/capoci-e2e-bridge-" + arch + ":" + bridgeRevision, LoadBehavior: clusterctl.MustLoadImage})
 	for i := range config.Providers {
 		provider := &config.Providers[i]
 		if provider.Name != "oci" || provider.Type != "InfrastructureProvider" {
