@@ -43,6 +43,7 @@ import (
 )
 
 const (
+	providerUpgradeLabel = "ProviderUpgrade"
 	// The last condition-bridge revision: its controller and CRDs both use v1beta2 storage.
 	bridgeRevision = "9757c1e620c7696630a4c742825abaae46809039"
 	// Synthetic versions in the test's private clusterctl repository.
@@ -50,7 +51,7 @@ const (
 	candidateVersion = "v1.0.1"
 )
 
-var _ = Describe("CAPOCI provider upgrade", func() {
+var _ = Describe("CAPOCI provider upgrade", Label(providerUpgradeLabel), func() {
 	It("preserves an existing workload and scales it after migration to v1beta3 storage [DailyTests] [ProviderUpgrade]", func(ctx SpecContext) {
 		const spec = "provider-upgrade"
 		name := "oci-upgrade-" + util.RandomString(6)
