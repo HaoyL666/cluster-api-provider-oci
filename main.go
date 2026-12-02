@@ -369,6 +369,7 @@ func main() {
 		}
 	}
 
+	infrastructurev1beta2.RegisterLegacyStatusWebhook(mgr.GetWebhookServer())
 	if err = (&infrastructurev1beta3.OCICluster{}).SetupWebhookWithManager(mgr); err != nil {
 		setupLog.Error(err, "unable to create webhook", "webhook", "OCICluster")
 		os.Exit(1)

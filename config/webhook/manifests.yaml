@@ -109,6 +109,34 @@ webhooks:
     resources:
     - ocivirtualmachinepools
   sideEffects: None
+- admissionReviewVersions:
+  - v1
+  clientConfig:
+    service:
+      name: webhook-service
+      namespace: system
+      path: /mutate-capoci-legacy-status
+  failurePolicy: Fail
+  matchPolicy: Exact
+  name: legacystatus.infrastructure.cluster.x-k8s.io
+  rules:
+  - apiGroups:
+    - infrastructure.cluster.x-k8s.io
+    apiVersions:
+    - v1beta1
+    - v1beta2
+    operations:
+    - UPDATE
+    resources:
+    - ociclusters/status
+    - ocimachines/status
+    - ocimanagedclusters/status
+    - ocimanagedcontrolplanes/status
+    - ocimachinepools/status
+    - ocimanagedmachinepools/status
+    - ocivirtualmachinepools/status
+    - ocimachinepoolmachines/status
+  sideEffects: None
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingWebhookConfiguration

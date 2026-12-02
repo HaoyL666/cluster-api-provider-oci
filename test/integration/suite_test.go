@@ -127,6 +127,7 @@ func integrationScheme() *runtime.Scheme {
 }
 
 func setupManager(ctx context.Context, mgr manager.Manager) error {
+	infrastructurev1beta2.RegisterLegacyStatusWebhook(mgr.GetWebhookServer())
 	capiconversion.SetAPIVersionGetter(func(ctx context.Context, gk schema.GroupKind) (string, error) {
 		return apiVersionForContract(ctx, mgr.GetAPIReader(), gk)
 	})
